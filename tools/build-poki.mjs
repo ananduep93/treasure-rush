@@ -29,6 +29,11 @@ function transform(rel, text) {
     text = text.replace(/\n\s*if \(\/\[\?&\]pokiDebug=1\/\.test\(location\.search\)\) safe\(\(\) => sdk\(\)\.setDebug\(true\)\);/, '');
     if (text === before || /devads=1|pokiDebug=1/.test(text)) throw new Error('Could not strip dev switches from js/core/poki.js');
   }
+  if (rel === 'js/core/input.js') {
+    const before = text;
+    text = text.replace(/\n\s*\/\/ \?touch=1[^\n]*\n\s*const forceTouch = [^;]+;/, '\n    const forceTouch = false;');
+    if (text === before || /touch=1/.test(text)) throw new Error('Could not strip the touch test switch from js/core/input.js');
+  }
   return text;
 }
 

@@ -85,7 +85,9 @@ export class Input {
       }
       this._gesture();
     }, { passive: true });
-    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
+    // ?touch=1 shows the touch layout on a desktop for testing (removed in the Poki build).
+    const forceTouch = /[?&]touch=1/.test(location.search);
+    if (forceTouch || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)) {
       this.isTouch = true;
       document.body.classList.add('touch');
     }

@@ -27,6 +27,7 @@ export class Player {
     this.coyote = 0;
     this.jumpBuf = 0;
     this.jumping = false;
+    this.jumpT = 0;
     this.invuln = 0;
     this.hurtT = 0;
     this.landT = 0;
@@ -83,12 +84,17 @@ export class Player {
       this.jumpBuf = 0;
       this.coyote = 0;
       this.jumping = true;
+      this.jumpT = 0;
       this.onGround = false;
       this.ground = null;
       audio.play('jump');
       level.particles.burst(this.feetX, this.feetY, 6, { speed: 120, dir: -Math.PI / 2, spread: 2.4, color: 'rgba(230,220,200,0.8)', life: 0.35, size: 4, type: 'smoke' });
     }
-    if (this.jumping && !input.jumpHeld && this.vy < 0) {
+    // A quick tap still gives a proper jump: the jump is only cut short after a minimum time
+    // (longer on touch screens, where taps are short). Holding jumps higher, as before.
+    if (this.jumping) this.jumpT += dt;
+    const minJump = input.isTouch ? PLAYER.minJumpTimeTouch : PLAYER.minJumpTime;
+    if (this.jumping && !input.jumpHeld && this.vy < 0 && this.jumpT >= minJump) {
       this.vy *= PLAYER.jumpCut;
       this.jumping = false;
     }

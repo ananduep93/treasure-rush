@@ -355,39 +355,64 @@ body.touch .desktop-only { display: none; }
 #touch { position: absolute; inset: 0; pointer-events: none; z-index: 4; display: none; }
 body.touch.in-game #touch { display: block; }
 body.ad-playing #touch, body.ad-playing #hud { visibility: hidden; }
-.touch-left { position: absolute; left: calc(28px * var(--u) + var(--sl)); bottom: calc(26px * var(--u) + var(--sb)); display: flex; gap: calc(18px * var(--u)); }
-.touch-right { position: absolute; right: calc(28px * var(--u) + var(--sr)); bottom: calc(26px * var(--u) + var(--sb)); display: flex; align-items: flex-end; gap: calc(22px * var(--u)); }
-.touch-actions { display: flex; flex-direction: column; gap: calc(16px * var(--u)); align-items: center; }
-.tbtn {
+/* Sizes are real pixels with a floor, so they stay thumb-sized on small phones.
+   --ts is the "Button size" setting (1, 1.15 or 1.3). */
+#touch { --ts: 1; }
+.move-zone {
   pointer-events: auto; touch-action: none;
-  width: max(calc(112px * var(--u)), 56px); height: max(calc(112px * var(--u)), 56px);
-  border-radius: 50%;
-  border: calc(4px * var(--u)) solid rgba(255, 255, 255, 0.75);
-  background: rgba(30, 18, 70, 0.45);
-  display: flex; align-items: center; justify-content: center;
-  padding: 0;
+  position: absolute; left: 0; bottom: 0;
+  width: 44%; height: 62%;
 }
-.tbtn svg { width: 46%; height: 46%; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.tbtn.active { background: rgba(255, 207, 74, 0.6); transform: scale(0.94); }
-.tbtn-jump { background: rgba(40, 160, 90, 0.5); }
-.tbtn-shoot { width: max(calc(96px * var(--u)), 50px); height: max(calc(96px * var(--u)), 50px); background: rgba(220, 70, 70, 0.5); }
-.stick {
-  pointer-events: auto; touch-action: none;
-  position: relative;
-  width: max(calc(190px * var(--u)), 92px); height: max(calc(190px * var(--u)), 92px);
-  border-radius: 50%;
-  border: calc(4px * var(--u)) solid rgba(255, 255, 255, 0.55);
-  background: radial-gradient(circle, rgba(30, 18, 70, 0.25), rgba(30, 18, 70, 0.5));
-  display: flex; align-items: center; justify-content: center;
-}
-.stick.active { border-color: var(--gold); }
-.knob {
-  width: 42%; height: 42%; border-radius: 50%;
-  background: radial-gradient(circle at 40% 35%, #fff, #c9c2ff);
-  box-shadow: 0 calc(4px * var(--u)) calc(8px * var(--u)) rgba(0, 0, 0, 0.4);
+.move-pad {
+  position: absolute;
+  left: calc(22px * var(--u) + var(--sl)); bottom: calc(22px * var(--u) + var(--sb));
+  display: flex; gap: calc(14px * var(--u));
   pointer-events: none;
 }
-.stick-label { position: absolute; bottom: calc(-24px * var(--u)); font-size: calc(13px * var(--u)); font-weight: 900; letter-spacing: 0.2em; opacity: 0.8; }
+.mv {
+  width: calc(clamp(80px, calc(165px * var(--u)), 150px) * var(--ts));
+  height: calc(clamp(80px, calc(165px * var(--u)), 150px) * var(--ts));
+  border-radius: 24%;
+  border: max(3px, calc(4px * var(--u))) solid rgba(255, 255, 255, 0.7);
+  background: rgba(30, 18, 70, 0.35);
+  display: flex; align-items: center; justify-content: center;
+  transition: transform 0.06s, background 0.06s;
+}
+.mv svg { width: 52%; height: 52%; fill: none; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.mv.active { background: rgba(255, 207, 74, 0.55); border-color: var(--gold); transform: scale(0.95); }
+
+.touch-right {
+  position: absolute;
+  right: calc(22px * var(--u) + var(--sr)); bottom: calc(22px * var(--u) + var(--sb));
+  display: flex; align-items: flex-end; gap: calc(22px * var(--u));
+}
+.tbtn {
+  position: relative;
+  pointer-events: auto; touch-action: none;
+  border-radius: 50%;
+  border: max(3px, calc(4px * var(--u))) solid rgba(255, 255, 255, 0.75);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 0; color: #fff;
+  transition: transform 0.06s, background 0.06s;
+}
+/* Invisible extra hit area around each action button. */
+.tbtn::before { content: ""; position: absolute; inset: -14px; border-radius: 50%; }
+.tbtn svg { width: 40%; height: 40%; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.tlabel { font-size: max(11px, calc(15px * var(--u))); font-weight: 900; letter-spacing: 0.12em; margin-top: 2%; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
+.tbtn.active { transform: scale(0.94); border-color: var(--gold); }
+.tbtn-jump {
+  width: calc(clamp(104px, calc(205px * var(--u)), 185px) * var(--ts));
+  height: calc(clamp(104px, calc(205px * var(--u)), 185px) * var(--ts));
+  background: rgba(40, 165, 95, 0.5);
+}
+.tbtn-jump.active { background: rgba(70, 210, 130, 0.7); }
+.tbtn-shoot {
+  width: calc(clamp(84px, calc(165px * var(--u)), 150px) * var(--ts));
+  height: calc(clamp(84px, calc(165px * var(--u)), 150px) * var(--ts));
+  margin-bottom: calc(clamp(56px, calc(110px * var(--u)), 100px) * var(--ts));
+  background: rgba(220, 70, 70, 0.5);
+}
+.tbtn-shoot.active { background: rgba(255, 110, 90, 0.7); }
 
 /* ---------------- rotate overlay & dev ad ---------------- */
 #rotate { display: none; position: fixed; inset: 0; z-index: 100; background: #1a1033; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; padding: 30px; font-weight: 800; font-size: 20px; }

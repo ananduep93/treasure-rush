@@ -23,16 +23,17 @@
     <canvas id="game" aria-label="Treasure Rush game"></canvas>
     <div id="hud" class="hidden"></div>
     <div id="touch" aria-hidden="true">
-      <div class="touch-left">
-        <button class="tbtn" data-btn="left"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8" /></svg></button>
-        <button class="tbtn" data-btn="right"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8" /></svg></button>
-      </div>
-      <div class="touch-right">
-        <div class="stick"><div class="knob"></div><span class="stick-label">AIM</span></div>
-        <div class="touch-actions">
-          <button class="tbtn tbtn-shoot" data-btn="shoot"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></button>
-          <button class="tbtn tbtn-jump" data-btn="jump"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
+      <!-- Movement: the whole lower-left area is the pad. Touch or slide left/right of its centre. -->
+      <div class="move-zone">
+        <div class="move-pad">
+          <div class="mv mv-left"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8" /></svg></div>
+          <div class="mv mv-right"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8" /></svg></div>
         </div>
+      </div>
+      <!-- Actions: jump is the biggest, in the bottom-right corner under the thumb. Fire aims itself. -->
+      <div class="touch-right">
+        <button class="tbtn tbtn-shoot" data-btn="shoot"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg><span class="tlabel">FIRE</span></button>
+        <button class="tbtn tbtn-jump" data-btn="jump"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg><span class="tlabel">JUMP</span></button>
       </div>
     </div>
     <div id="banner"></div>

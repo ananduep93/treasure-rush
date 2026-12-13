@@ -20,8 +20,10 @@ export const PLAYER = {
   friction: 2800,
   jumpVel: 860,
   jumpCut: 0.45,
-  coyote: 0.1,
-  jumpBuffer: 0.13,
+  coyote: 0.12,
+  jumpBuffer: 0.16,
+  minJumpTime: 0.07, // a tap is never cut shorter than this
+  minJumpTimeTouch: 0.17,
   invuln: 1.25,
   baseHearts: 4,
   energyMax: 100,

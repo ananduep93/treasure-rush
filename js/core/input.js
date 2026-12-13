@@ -8,7 +8,8 @@ const SHOOT = ['KeyJ', 'KeyK', 'KeyF', 'Enter'];
 const PAUSE = ['Escape', 'KeyP'];
 const BLOCK_DEFAULT = new Set(['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Tab']);
 
-// Unified input: keyboard + mouse on desktop, on-screen buttons + aim stick on touch devices.
+// Unified input: keyboard + mouse on desktop; on touch devices a movement pad plus
+// Jump and Fire buttons (Fire aims at the nearest enemy by itself).
 export class Input {
   constructor(canvas, touchRoot) {
     this.canvas = canvas;
@@ -114,6 +115,38 @@ export class Input {
       el.addEventListener('pointerup', up);
       el.addEventListener('pointercancel', up);
       el.addEventListener('lostpointercapture', () => set(false));
+    }
+    // Movement pad: the whole lower-left zone. Left or right of the pad's centre picks the
+    // direction, and sliding the thumb across switches it without lifting.
+    const zone = this.touchRoot.querySelector('.move-zone');
+    const pad = zone && zone.querySelector('.move-pad');
+    if (zone && pad) {
+      const lEl = pad.querySelector('.mv-left'), rEl = pad.querySelector('.mv-right');
+      let id = null;
+      const setDir = (d) => {
+        this.touch.left = d < 0;
+        this.touch.right = d > 0;
+        lEl.classList.toggle('active', d < 0);
+        rEl.classList.toggle('active', d > 0);
+      };
+      const pick = (e) => {
+        const r = pad.getBoundingClientRect();
+        setDir(e.clientX < r.left + r.width / 2 ? -1 : 1);
+      };
+      zone.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        this._gesture();
+        if (!this.enabled || id !== null) return;
+        id = e.pointerId;
+        zone.setPointerCapture(id);
+        this._anyEdge = true;
+        pick(e);
+      });
+      zone.addEventListener('pointermove', (e) => { if (e.pointerId === id) pick(e); });
+      const end = (e) => { if (e.pointerId !== id) return; id = null; setDir(0); };
+      zone.addEventListener('pointerup', end);
+      zone.addEventListener('pointercancel', end);
+      zone.addEventListener('lostpointercapture', end);
     }
     const stickEl = this.touchRoot.querySelector('.stick');
     if (stickEl) {

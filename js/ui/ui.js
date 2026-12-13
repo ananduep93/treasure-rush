@@ -279,7 +279,12 @@ export class UI {
             <option value="low" ${s.quality === 'low' ? 'selected' : ''}>Low (faster)</option>
           </select></label>
         <label class="row"><span>Screen shake</span><input type="checkbox" ${s.shake ? 'checked' : ''} data-setting="shake"></label>
-        ${isTouch ? `<label class="row"><span>Auto-fire with aim stick</span><input type="checkbox" ${s.autofire ? 'checked' : ''} data-setting="autofire"></label>` : ''}
+        ${isTouch ? `<label class="row"><span>Button size</span>
+          <select data-setting="touchSize">
+            <option value="normal" ${s.touchSize === 'normal' ? 'selected' : ''}>Normal</option>
+            <option value="large" ${s.touchSize === 'large' ? 'selected' : ''}>Large</option>
+            <option value="xl" ${s.touchSize === 'xl' ? 'selected' : ''}>Extra large</option>
+          </select></label>` : ''}
         ${from === 'main' ? '<div class="row"><span>Progress</span><button class="btn btn-small btn-danger" data-action="resetAsk">Reset</button></div>' : ''}
       </div>`);
   }

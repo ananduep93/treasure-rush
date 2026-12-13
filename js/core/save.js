@@ -8,7 +8,7 @@ function defaults() {
     coins: 0,
     levels: {}, // index -> { best, stars, secrets: [], relic, gems }
     upgrades: { hearts: 0, power: 0, rate: 0 },
-    settings: { music: 0.55, sfx: 0.8, quality: 'auto', shake: true, autofire: true },
+    settings: { music: 0.55, sfx: 0.8, quality: 'auto', shake: true, autofire: true, touchSize: 'normal' },
   };
 }
 

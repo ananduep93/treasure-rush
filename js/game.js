@@ -40,6 +40,7 @@ export class Game {
       if (this.state === 'menu' && !audio.paused) audio.playSong(MENU_SONG);
     };
     this.input.autoFireStick = this.save.settings.autofire;
+    this.applyTouchSize();
 
     window.addEventListener('resize', () => this.resize());
     window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 150));
@@ -423,7 +424,16 @@ export class Game {
       this.level.shakeEnabled = value;
     } else if (key === 'autofire') {
       this.input.autoFireStick = value;
+    } else if (key === 'touchSize') {
+      this.applyTouchSize();
     }
+  }
+
+  // "Button size" setting for the phone controls.
+  applyTouchSize() {
+    const k = { normal: 1, large: 1.15, xl: 1.3 }[this.save.settings.touchSize] || 1;
+    const t = document.getElementById('touch');
+    if (t) t.style.setProperty('--ts', String(k));
   }
 
   buy(key) {

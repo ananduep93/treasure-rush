@@ -1,0 +1,464 @@
+// Game shell: canvas sizing, main loop, state machine, Poki flow, saving.
+import { VIEW_W, VIEW_H, LEVEL_COUNT, UPGRADES } from './config.js';
+import { Input } from './core/input.js';
+import { audio } from './core/audio.js';
+import { Poki } from './core/poki.js';
+import { loadSave, writeSave, resetSave } from './core/save.js';
+import { Level } from './world/level.js';
+import { THEMES, MENU_SONG } from './world/themes.js';
+import { Background } from './art/background.js';
+import { UI } from './ui/ui.js';
+
+const STEP = 1 / 120; // fixed physics step
+const MAX_FRAME = 0.1;
+
+export class Game {
+  constructor() {
+    this.stage = document.getElementById('stage');
+    this.canvas = document.getElementById('game');
+    this.ctx = this.canvas.getContext('2d', { alpha: false });
+    this.input = new Input(this.canvas, document.getElementById('touch'));
+    this.ui = new UI(this);
+    this.save = loadSave();
+    this.state = 'boot';
+    this.level = null;
+    this.levelIndex = 0;
+    this.lastResult = null;
+    this.doubled = false;
+    this.revived = false;
+    this.adRunning = false;
+    this.scale = 1;
+    this.acc = 0;
+    this.menuBg = new Background(THEMES[0], 7);
+    this.menuT = 0;
+    this.fpsSamples = [];
+    this.autoLow = false;
+
+    this.input.onFirstGesture = () => {
+      audio.unlock();
+      this.applyAudioSettings();
+      if (this.state === 'menu' && !audio.paused) audio.playSong(MENU_SONG);
+    };
+    this.input.autoFireStick = this.save.settings.autofire;
+
+    window.addEventListener('resize', () => this.resize());
+    window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 150));
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.autoPause();
+    });
+    window.addEventListener('blur', () => this.autoPause());
+    // Keep the page itself from scrolling or zooming on mobile.
+    document.addEventListener('touchmove', (e) => { if (e.target.closest && !e.target.closest('.scroll')) e.preventDefault(); }, { passive: false });
+    document.addEventListener('keydown', (e) => {
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && e.target === document.body) e.preventDefault();
+      if ((e.code === 'Escape' || e.code === 'KeyP') && this.state !== 'playing' && !e.repeat) {
+        e.stopPropagation(); // keep the same key press from re-pausing right after a resume
+        if (e.code === 'Escape' || this.state === 'paused') this.onEscapeInMenu();
+      }
+    });
+
+    this.resize();
+  }
+
+  // ---------------- boot ----------------
+  async boot() {
+    this.ui.loading('Loading...');
+    this.ui.showHud(false);
+    await Poki.init(); // resolves even without the SDK or with an ad blocker
+    this.applyAudioSettings();
+    this.toMenu();
+    Poki.loadingFinished();
+    this.last = performance.now();
+    requestAnimationFrame((t) => this.frame(t));
+  }
+
+  sfx(name) { audio.play(name); }
+
+  applyAudioSettings() {
+    audio.setVolumes(this.save.settings.music, this.save.settings.sfx);
+  }
+
+  quality() {
+    const q = this.save.settings.quality;
+    if (q === 'auto') return this.autoLow ? 'low' : 'high';
+    return q;
+  }
+
+  // ---------------- canvas sizing ----------------
+  resize() {
+    const vw = window.innerWidth, vh = window.innerHeight;
+    let w = vw, h = vw * 9 / 16;
+    if (h > vh) { h = vh; w = vh * 16 / 9; }
+    w = Math.floor(w); h = Math.floor(h);
+    this.stage.style.width = w + 'px';
+    this.stage.style.height = h + 'px';
+    document.documentElement.style.setProperty('--u', (w / VIEW_W).toString());
+    const dprCap = this.quality() === 'low' ? 1 : 2;
+    const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
+    const cw = Math.max(320, Math.round(w * dpr)), ch = Math.round(cw * 9 / 16);
+    if (this.canvas.width !== cw || this.canvas.height !== ch) {
+      this.canvas.width = cw;
+      this.canvas.height = ch;
+      this.scale = cw / VIEW_W;
+      this.menuBg.build(this.scale);
+      if (this.level) this.level.setScale(this.scale);
+    }
+    document.body.classList.toggle('portrait', vh > vw);
+  }
+
+  // ---------------- main loop ----------------
+  frame(t) {
+    let dt = (t - this.last) / 1000;
+    this.last = t;
+    if (!(dt > 0)) dt = 0;
+    this.trackPerf(dt);
+    if (dt > MAX_FRAME) dt = MAX_FRAME;
+
+    if (this.state === 'playing' && this.level && !this.adRunning) {
+      if (this.input.consumePause()) {
+        this.pause();
+      } else {
+        this.acc += dt;
+        let n = 0;
+        while (this.acc >= STEP && n < 12) {
+          this.level.update(STEP, this.input);
+          this.acc -= STEP;
+          n++;
+          if (this.state !== 'playing') break;
+        }
+        if (this.acc > STEP * 4) this.acc = 0;
+      }
+    } else {
+      this.input.consumePause();
+      this.menuT += dt;
+    }
+    this.render();
+    requestAnimationFrame((tt) => this.frame(tt));
+  }
+
+  // Drop to low quality automatically when frames are slow (Auto setting only).
+  trackPerf(dt) {
+    if (this.save.settings.quality !== 'auto' || this.autoLow || this.state !== 'playing') return;
+    if (dt <= 0 || dt > 0.25) return;
+    this.fpsSamples.push(dt);
+    if (this.fpsSamples.length >= 180) {
+      const avg = this.fpsSamples.reduce((a, b) => a + b, 0) / this.fpsSamples.length;
+      this.fpsSamples.length = 0;
+      if (avg > 1 / 42) {
+        this.autoLow = true;
+        this.applyQuality();
+      }
+    }
+  }
+
+  applyQuality() {
+    const q = this.quality();
+    this.canvas.width = 0; // force a rebuild at the new pixel ratio
+    this.resize();
+    if (this.level) {
+      this.level.quality = q;
+      this.level.particles.setQuality(q);
+    }
+  }
+
+  render() {
+    const ctx = this.ctx;
+    ctx.setTransform(this.scale, 0, 0, this.scale, 0, 0);
+    if (this.level && (this.state === 'playing' || this.state === 'paused' || this.state === 'complete' || this.state === 'gameover')) {
+      this.level.draw(ctx);
+      if (this.state === 'playing') this.ui.updateHud(this.level);
+    } else {
+      this.drawMenuBg(ctx);
+    }
+  }
+
+  drawMenuBg(ctx) {
+    const camX = this.menuT * 40;
+    this.menuBg.drawSky(ctx, this.menuT, 0, VIEW_H);
+    this.menuBg.drawLayers(ctx, camX, 0, VIEW_H, this.menuT);
+    const g = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+    g.addColorStop(0, 'rgba(10,8,30,0.15)');
+    g.addColorStop(1, 'rgba(10,8,30,0.55)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+
+  // ---------------- states ----------------
+  toMenu() {
+    Poki.gameplayStop();
+    this.state = 'menu';
+    this.level = null;
+    this.ui.showHud(false);
+    this.ui.main(this.save);
+    this.input.setEnabled(false);
+    audio.playSong(MENU_SONG);
+  }
+
+  toLevels() {
+    Poki.gameplayStop();
+    this.state = 'menu';
+    this.level = null;
+    this.ui.showHud(false);
+    this.ui.levels(this.save);
+    this.input.setEnabled(false);
+    audio.playSong(MENU_SONG);
+  }
+
+  levelEvents() {
+    return {
+      hud: () => {},
+      toast: (m) => this.ui.toast(m),
+      complete: (r) => this.onComplete(r),
+      gameover: () => this.onGameOver(),
+    };
+  }
+
+  // Ads only ever run here, between levels, never in the middle of play.
+  async startLevel(index, { skipAd = false } = {}) {
+    if (index >= this.save.unlocked || index >= LEVEL_COUNT) return;
+    Poki.gameplayStop();
+    this.ui.hide();
+    this.ui.showHud(false);
+    this.state = 'loading';
+    this.input.setEnabled(false);
+    if (!skipAd) await this.runAd(() => Poki.commercialBreak(() => this.adStarted()));
+    this.levelIndex = index;
+    this.revived = false;
+    this.doubled = false;
+    this.lastResult = null;
+    this.level = new Level(index, this.save.upgrades, this.levelEvents(), this.quality());
+    this.level.shakeEnabled = this.save.settings.shake;
+    this.level.setScale(this.scale);
+    this.ui.resetHud();
+    this.ui.showHud(true);
+    this.ui.banner(index);
+    this.acc = 0;
+    this.state = 'playing';
+    this.input.clear();
+    this.input.setEnabled(true);
+    this.input.autoFireStick = this.save.settings.autofire;
+    audio.playSong(THEMES[index].music);
+    Poki.gameplayStart();
+  }
+
+  adStarted() {
+    // Mute and freeze input the moment an ad actually begins.
+    this.adRunning = true;
+    audio.setMuted(true);
+    this.input.setEnabled(false);
+    document.body.classList.add('ad-playing');
+  }
+
+  async runAd(fn) {
+    let result;
+    try { result = await fn(); } finally {
+      this.adRunning = false;
+      audio.setMuted(false);
+      document.body.classList.remove('ad-playing');
+      this.last = performance.now();
+    }
+    return result;
+  }
+
+  pause() {
+    if (this.state !== 'playing') return;
+    this.state = 'paused';
+    Poki.gameplayStop();
+    this.input.setEnabled(false);
+    audio.paused = true;
+    audio.setMuted(true);
+    this.ui.showHud(false);
+    this.ui.pause(this.level);
+  }
+
+  autoPause() {
+    if (this.state === 'playing' && !this.adRunning) this.pause();
+  }
+
+  resume() {
+    if (this.state !== 'paused' || !this.level) return;
+    this.ui.hide();
+    this.ui.showHud(true);
+    this.ui.resetHud();
+    audio.paused = false;
+    audio.setMuted(false);
+    this.state = 'playing';
+    this.acc = 0;
+    this.last = performance.now();
+    this.input.clear();
+    this.input.setEnabled(true);
+    Poki.gameplayStart();
+  }
+
+  onEscapeInMenu() {
+    const c = this.ui.current;
+    if (this.state === 'paused' && c === 'pause') this.resume();
+    else if (c === 'settings' || c === 'confirm') this.onAction('back', { from: this.settingsFrom });
+    else if (c === 'levels' || c === 'armory') this.toMenu();
+  }
+
+  onComplete(r) {
+    Poki.gameplayStop();
+    this.state = 'complete';
+    this.input.setEnabled(false);
+    this.ui.showHud(false);
+    const s = this.save;
+    const i = r.index;
+    const prev = s.levels[i] || { best: 0, stars: 0, relic: false, secrets: 0 };
+    r.newBest = r.score > (prev.best || 0);
+    s.levels[i] = {
+      best: Math.max(prev.best || 0, r.score),
+      stars: Math.max(prev.stars || 0, r.stars),
+      relic: !!(prev.relic || r.relic),
+      secrets: Math.max(prev.secrets || 0, r.secrets),
+    };
+    s.unlocked = Math.min(LEVEL_COUNT, Math.max(s.unlocked, i + 2));
+    s.coins += r.coins;
+    writeSave(s);
+    this.lastResult = r;
+    audio.stopSong();
+    this.ui.complete(r, s, Poki.adsPossible && !this.doubled, i === LEVEL_COUNT - 1);
+  }
+
+  onGameOver() {
+    Poki.gameplayStop();
+    this.state = 'gameover';
+    this.input.setEnabled(false);
+    this.ui.showHud(false);
+    audio.stopSong();
+    this.ui.gameover(this.level, Poki.adsPossible && !this.revived);
+  }
+
+  // ---------------- UI actions ----------------
+  async onAction(action, data = {}) {
+    switch (action) {
+      case 'play': this.toLevels(); break;
+      case 'start': this.startLevel(parseInt(data.level, 10)); break;
+      case 'armory':
+        this.ui.armory(this.save, Poki.adsPossible);
+        break;
+      case 'settings':
+        this.settingsFrom = data.from || (this.state === 'paused' ? 'pause' : 'main');
+        this.ui.settings(this.save, this.settingsFrom, this.input.isTouch);
+        break;
+      case 'back':
+        if (data.from === 'pause' || (this.ui.current === 'settings' && this.state === 'paused')) this.ui.pause(this.level);
+        else this.toMenu();
+        break;
+      case 'pause': this.pause(); break;
+      case 'resume': this.resume(); break;
+      case 'restart':
+        audio.paused = false;
+        audio.setMuted(false);
+        this.startLevel(this.levelIndex, { skipAd: this.state === 'paused' });
+        break;
+      case 'map':
+        audio.paused = false;
+        audio.setMuted(false);
+        this.toLevels();
+        break;
+      case 'next':
+        this.startLevel(Math.min(LEVEL_COUNT - 1, this.levelIndex + 1));
+        break;
+      case 'finale':
+        Poki.gameplayStop();
+        this.ui.finale(this.save);
+        break;
+      case 'buy': this.buy(data.key); break;
+      case 'resetAsk': this.ui.confirmReset(); break;
+      case 'resetYes':
+        this.save = resetSave();
+        this.applyAudioSettings();
+        this.ui.toast('Progress reset');
+        this.toMenu();
+        break;
+      case 'double': await this.doubleCoins(); break;
+      case 'revive': await this.revive(); break;
+      case 'bonusCoins': await this.bonusCoins(); break;
+    }
+  }
+
+  onSetting(key, value) {
+    const s = this.save.settings;
+    s[key] = value;
+    writeSave(this.save);
+    if (key === 'music' || key === 'sfx') {
+      this.applyAudioSettings();
+      if (key === 'sfx') audio.play('coin');
+    } else if (key === 'quality') {
+      this.autoLow = false;
+      this.applyQuality();
+    } else if (key === 'shake' && this.level) {
+      this.level.shakeEnabled = value;
+    } else if (key === 'autofire') {
+      this.input.autoFireStick = value;
+    }
+  }
+
+  buy(key) {
+    const u = UPGRADES[key];
+    if (!u) return;
+    const lvl = this.save.upgrades[key] || 0;
+    if (lvl >= u.max) return;
+    const cost = u.costs[lvl];
+    if (this.save.coins < cost) return;
+    this.save.coins -= cost;
+    this.save.upgrades[key] = lvl + 1;
+    writeSave(this.save);
+    audio.play('buy');
+    this.ui.armory(this.save, Poki.adsPossible);
+  }
+
+  // ---------------- optional rewarded ads ----------------
+  async doubleCoins() {
+    if (this.doubled || !this.lastResult) return;
+    const ok = await this.runAd(() => Poki.rewardedBreak(() => this.adStarted()));
+    const r = this.lastResult;
+    if (ok) {
+      this.doubled = true;
+      this.save.coins += r.coins;
+      r.coins *= 2;
+      writeSave(this.save);
+      audio.play('chest');
+      this.ui.toast(`+${r.coins / 2} bonus coins!`);
+    } else {
+      this.ui.toast('No reward this time');
+    }
+    this.ui.complete(r, this.save, false, r.index === LEVEL_COUNT - 1);
+  }
+
+  async revive() {
+    if (this.revived || !this.level) return;
+    const ok = await this.runAd(() => Poki.rewardedBreak(() => this.adStarted()));
+    if (!ok) {
+      this.ui.toast('No reward this time');
+      this.ui.gameover(this.level, false);
+      this.revived = true;
+      return;
+    }
+    this.revived = true;
+    this.level.revive();
+    this.ui.hide();
+    this.ui.showHud(true);
+    this.ui.resetHud();
+    this.state = 'playing';
+    this.acc = 0;
+    this.input.clear();
+    this.input.setEnabled(true);
+    audio.playSong(THEMES[this.levelIndex].music);
+    Poki.gameplayStart();
+  }
+
+  async bonusCoins() {
+    const ok = await this.runAd(() => Poki.rewardedBreak(() => this.adStarted()));
+    if (ok) {
+      this.save.coins += 100;
+      writeSave(this.save);
+      audio.play('chest');
+      this.ui.toast('+100 coins!');
+    } else {
+      this.ui.toast('No reward this time');
+    }
+    this.ui.armory(this.save, Poki.adsPossible);
+  }
+}

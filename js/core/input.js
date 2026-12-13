@@ -1,0 +1,186 @@
+import { VIEW_W, VIEW_H } from '../config.js';
+
+const LEFT = ['KeyA', 'ArrowLeft'];
+const RIGHT = ['KeyD', 'ArrowRight'];
+const JUMP = ['Space', 'KeyW', 'ArrowUp'];
+const DOWN = ['KeyS', 'ArrowDown'];
+const SHOOT = ['KeyJ', 'KeyK', 'KeyF', 'Enter'];
+const PAUSE = ['Escape', 'KeyP'];
+const BLOCK_DEFAULT = new Set(['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Tab']);
+
+// Unified input: keyboard + mouse on desktop, on-screen buttons + aim stick on touch devices.
+export class Input {
+  constructor(canvas, touchRoot) {
+    this.canvas = canvas;
+    this.touchRoot = touchRoot;
+    this.keys = new Set();
+    this.enabled = true;
+    this.mouse = { x: VIEW_W * 0.75, y: VIEW_H * 0.5, down: false };
+    this.aimMode = 'facing'; // 'mouse' | 'stick' | 'facing'
+    this.stick = { x: 0, y: 0, active: false };
+    this.touch = { left: false, right: false, jump: false, shoot: false };
+    this.autoFireStick = true;
+    this.isTouch = false;
+    this._jumpEdge = false;
+    this._pauseEdge = false;
+    this._anyEdge = false;
+    this.onFirstGesture = null;
+    this._bind();
+  }
+
+  _gesture() {
+    if (this.onFirstGesture) {
+      const f = this.onFirstGesture;
+      this.onFirstGesture = null;
+      f();
+    }
+  }
+
+  _bind() {
+    window.addEventListener('keydown', (e) => {
+      if (BLOCK_DEFAULT.has(e.code)) e.preventDefault();
+      this._gesture();
+      if (!this.enabled) return;
+      if (!this.keys.has(e.code)) {
+        if (JUMP.includes(e.code)) this._jumpEdge = true;
+        if (PAUSE.includes(e.code)) this._pauseEdge = true;
+        if (SHOOT.includes(e.code)) this.aimMode = 'facing';
+        this._anyEdge = true;
+      }
+      this.keys.add(e.code);
+    });
+    window.addEventListener('keyup', (e) => {
+      this.keys.delete(e.code);
+    });
+    window.addEventListener('blur', () => this.clear());
+    window.addEventListener('wheel', (e) => e.preventDefault(), { passive: false });
+
+    const toLogical = (e) => {
+      const r = this.canvas.getBoundingClientRect();
+      this.mouse.x = ((e.clientX - r.left) / r.width) * VIEW_W;
+      this.mouse.y = ((e.clientY - r.top) / r.height) * VIEW_H;
+    };
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      toLogical(e);
+      this.aimMode = 'mouse';
+    });
+    this.canvas.addEventListener('pointerdown', (e) => {
+      this._gesture();
+      if (e.pointerType !== 'mouse') return;
+      toLogical(e);
+      this.aimMode = 'mouse';
+      if (e.button === 0) this.mouse.down = true;
+    });
+    window.addEventListener('pointerup', (e) => {
+      if (e.pointerType === 'mouse' && e.button === 0) this.mouse.down = false;
+    });
+    this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    window.addEventListener('touchstart', () => {
+      if (!this.isTouch) {
+        this.isTouch = true;
+        document.body.classList.add('touch');
+      }
+      this._gesture();
+    }, { passive: true });
+    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
+      this.isTouch = true;
+      document.body.classList.add('touch');
+    }
+    this._bindTouch();
+  }
+
+  _bindTouch() {
+    if (!this.touchRoot) return;
+    for (const el of this.touchRoot.querySelectorAll('[data-btn]')) {
+      const name = el.dataset.btn;
+      const set = (v) => {
+        if (v && name === 'jump' && !this.touch.jump) this._jumpEdge = true;
+        this.touch[name] = v;
+        el.classList.toggle('active', v);
+      };
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        this._gesture();
+        el.setPointerCapture(e.pointerId);
+        if (this.enabled) set(true);
+      });
+      const up = (e) => { e.preventDefault(); set(false); };
+      el.addEventListener('pointerup', up);
+      el.addEventListener('pointercancel', up);
+      el.addEventListener('lostpointercapture', () => set(false));
+    }
+    const stickEl = this.touchRoot.querySelector('.stick');
+    if (stickEl) {
+      const knob = stickEl.querySelector('.knob');
+      let id = null;
+      const move = (e) => {
+        const r = stickEl.getBoundingClientRect();
+        const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        const max = r.width * 0.42;
+        let dx = e.clientX - cx, dy = e.clientY - cy;
+        const len = Math.hypot(dx, dy);
+        if (len > max) { dx = (dx / len) * max; dy = (dy / len) * max; }
+        this.stick.x = dx / max;
+        this.stick.y = dy / max;
+        knob.style.transform = `translate(${dx}px, ${dy}px)`;
+      };
+      stickEl.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        this._gesture();
+        if (!this.enabled) return;
+        id = e.pointerId;
+        stickEl.setPointerCapture(id);
+        this.stick.active = true;
+        this.aimMode = 'stick';
+        stickEl.classList.add('active');
+        move(e);
+      });
+      stickEl.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
+      const end = () => {
+        id = null;
+        this.stick.active = false;
+        this.stick.x = this.stick.y = 0;
+        knob.style.transform = '';
+        stickEl.classList.remove('active');
+      };
+      stickEl.addEventListener('pointerup', end);
+      stickEl.addEventListener('pointercancel', end);
+      stickEl.addEventListener('lostpointercapture', end);
+    }
+  }
+
+  has(list) {
+    for (const k of list) if (this.keys.has(k)) return true;
+    return false;
+  }
+  get left() { return this.enabled && (this.has(LEFT) || this.touch.left); }
+  get right() { return this.enabled && (this.has(RIGHT) || this.touch.right); }
+  get down() { return this.enabled && this.has(DOWN); }
+  get jumpHeld() { return this.enabled && (this.has(JUMP) || this.touch.jump); }
+  get shootHeld() {
+    if (!this.enabled) return false;
+    if (this.has(SHOOT) || this.mouse.down || this.touch.shoot) return true;
+    return this.autoFireStick && this.stick.active && Math.hypot(this.stick.x, this.stick.y) > 0.55;
+  }
+  consumeJump() { const j = this._jumpEdge; this._jumpEdge = false; return j && this.enabled; }
+  consumePause() { const p = this._pauseEdge; this._pauseEdge = false; return p; }
+  peekJump() { return this._jumpEdge; }
+
+  clear() {
+    this.keys.clear();
+    this.mouse.down = false;
+    for (const k in this.touch) this.touch[k] = false;
+    this.stick.active = false;
+    this.stick.x = this.stick.y = 0;
+    this._jumpEdge = false;
+    this._pauseEdge = false;
+    if (this.touchRoot) for (const el of this.touchRoot.querySelectorAll('.active')) el.classList.remove('active');
+  }
+
+  setEnabled(v) {
+    this.enabled = v;
+    if (!v) this.clear();
+  }
+}

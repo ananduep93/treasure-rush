@@ -448,8 +448,8 @@ export class Level {
   }
 
   drawDarkness(ctx, camX, camY) {
-    const W = VIEW_W / 2, H = VIEW_H / 2;
-    if (!this.dark) { this.dark = makeCanvas(W, H); this.dctx = this.dark.getContext('2d'); }
+    const W = Math.ceil(VIEW_W / 2), H = VIEW_H / 2;
+    if (!this.dark || this.dark.width !== W) { this.dark = makeCanvas(W, H); this.dctx = this.dark.getContext('2d'); }
     const d = this.dctx;
     const L = getLightSprite();
     d.globalCompositeOperation = 'source-over';

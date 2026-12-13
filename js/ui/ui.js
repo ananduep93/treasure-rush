@@ -7,7 +7,8 @@ const HEART = '<svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 21.4l-1.
 const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.8.8-5 4.7 1.3 6.7L12 17.6l-6 3.3 1.3-6.7-5-4.7 6.8-.8z"/></svg>';
 const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0110 0v3h1.5c.8 0 1.5.7 1.5 1.5v9c0 .8-.7 1.5-1.5 1.5h-13C4.7 22 4 21.3 4 20.5v-9C4 10.7 4.7 10 5.5 10H7zm2 0h6V7a3 3 0 00-6 0v3z"/></svg>';
 const PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4.5" height="16" rx="1.5"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.5"/></svg>';
-const AD = '<span class="ad-tag">AD</span>';
+// Poki rule: rewarded-ad buttons carry a clear video icon and are never green.
+const AD = '<span class="ad-icon" aria-hidden="true">🎬</span>';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtTime = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -159,13 +160,17 @@ export class UI {
   main(save) {
     const relics = Object.values(save.levels).filter((l) => l && l.relic).length;
     const stars = Object.values(save.levels).reduce((a, l) => a + ((l && l.stars) || 0), 0);
+    const next = this.game.nextLevel();
     this.show('main', `
       <div class="logo"><span class="logo-top">TREASURE</span><span class="logo-bottom">RUSH</span></div>
       <p class="tagline">Blast raiders. Find hidden relics. Claim the treasure.</p>
       <div class="menu-col">
-        <button class="btn btn-primary btn-big" data-action="play" data-focus>Play</button>
-        <button class="btn" data-action="armory">Armory</button>
-        <button class="btn" data-action="settings">Settings</button>
+        <button class="btn btn-primary btn-big" data-action="play" data-focus>${next ? `Play level ${next + 1}` : 'Play'}</button>
+        <div class="menu-row">
+          <button class="btn" data-action="levels">Levels</button>
+          <button class="btn" data-action="armory">Armory</button>
+          <button class="btn" data-action="settings">Settings</button>
+        </div>
       </div>
       <div class="main-stats">
         ${this.coinsLine(save)}
@@ -216,7 +221,10 @@ export class UI {
     this.show('armory', `
       <div class="screen-head"><button class="btn btn-small" data-action="back">Back</button><h2>Armory</h2>${this.coinsLine(save)}</div>
       <div class="panel upgrades">${rows}</div>
-      ${adsPossible ? `<button class="btn btn-reward" data-action="bonusCoins">${AD} Watch an ad for +100 coins</button>` : ''}`);
+      <div class="menu-row">
+        <button class="btn btn-continue" data-action="back">Done</button>
+        ${adsPossible ? `<button class="btn btn-reward" data-action="bonusCoins">${AD} +100 coins</button>` : ''}
+      </div>`);
   }
 
   settings(save, from, isTouch) {
@@ -282,12 +290,12 @@ export class UI {
         </div>
         <p class="relic-line ${r.relic ? 'got' : ''}"><span class="relic-icon ${r.relic ? '' : 'off'}"></span>${r.relic ? `Hidden treasure: ${esc(r.relicName)}` : 'A hidden relic is still out there...'}</p>
         ${r.newBest ? '<p class="new-best">New best score!</p>' : ''}
-        ${canDouble ? `<button class="btn btn-reward" data-action="double">${AD} Double your coins</button>` : ''}
         <div class="menu-row">
           <button class="btn" data-action="map">Map</button>
           <button class="btn" data-action="restart">Replay</button>
-          ${isLast ? '<button class="btn btn-primary" data-action="finale" data-focus>Finish</button>' : '<button class="btn btn-primary" data-action="next" data-focus>Next level</button>'}
+          ${isLast ? '<button class="btn btn-primary btn-continue" data-action="finale" data-focus>Finish</button>' : '<button class="btn btn-primary btn-continue" data-action="next" data-focus>Next level</button>'}
         </div>
+        ${canDouble ? `<button class="btn btn-reward" data-action="double">${AD} Double coins</button>` : ''}
       </div>`);
   }
 
@@ -296,11 +304,11 @@ export class UI {
       <div class="panel dialog">
         <h2 class="bad">Defeated!</h2>
         <p class="muted">The raiders got you in ${esc(level.theme.name)}.</p>
-        ${canRevive ? `<button class="btn btn-reward" data-action="revive">${AD} Revive at checkpoint</button>` : ''}
         <div class="menu-row">
           <button class="btn" data-action="map">Map</button>
-          <button class="btn btn-primary" data-action="restart" data-focus>Try again</button>
+          <button class="btn btn-primary btn-continue" data-action="restart" data-focus>Try again</button>
         </div>
+        ${canRevive ? `<button class="btn btn-reward" data-action="revive">${AD} Revive here</button>` : ''}
       </div>`);
   }
 

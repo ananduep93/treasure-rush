@@ -558,7 +558,7 @@ export class Background {
       this.clouds.push({ x: r.range(0, LW * 1.5), y: r.range(40, 260), s: r.range(0.5, 1.2), v: r.range(6, 18), a: r.range(0.35, 0.75) });
     }
     this.stars = [];
-    for (let k = 0; k < 90; k++) this.stars.push({ x: r.range(0, VIEW_W), y: r.range(0, VIEW_H * 0.6), s: r.range(0.6, 2), p: r.range(0, TAU) });
+    for (let k = 0; k < 90; k++) this.stars.push({ x: r.range(0, 1), y: r.range(0, VIEW_H * 0.6), s: r.range(0.6, 2), p: r.range(0, TAU) });
     this.skyGrad = null;
   }
 
@@ -593,7 +593,7 @@ export class Background {
       for (const st of this.stars) {
         const a = 0.4 + 0.6 * Math.abs(Math.sin(time * 1.3 + st.p));
         ctx.fillStyle = `rgba(255,255,255,${(a * 0.8).toFixed(2)})`;
-        ctx.fillRect(st.x, st.y + vOff, st.s, st.s);
+        ctx.fillRect(st.x * VIEW_W, st.y + vOff, st.s, st.s);
       }
     }
     if (t.aurora) {

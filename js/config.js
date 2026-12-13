@@ -1,6 +1,11 @@
-// Global tuning constants. World units are logical pixels in a 1280x720 view.
-export const VIEW_W = 1280;
+// Global tuning constants. World units are logical pixels. The view is always 720 tall;
+// its width follows the screen shape (from 4:3 up to about 20:9) so phones and wide
+// laptop windows are filled edge to edge instead of letterboxed.
+export let VIEW_W = 1280;
 export const VIEW_H = 720;
+export const VIEW_MIN_W = 960; // 4:3
+export const VIEW_MAX_W = 1600; // ~20:9
+export function setViewWidth(w) { VIEW_W = w; }
 export const TILE = 48;
 
 export const GRAVITY = 2300;

@@ -1,5 +1,5 @@
 // Game shell: canvas sizing, main loop, state machine, Poki flow, saving.
-import { VIEW_W, VIEW_H, LEVEL_COUNT, UPGRADES } from './config.js';
+import { VIEW_W, VIEW_H, VIEW_MIN_W, VIEW_MAX_W, setViewWidth, LEVEL_COUNT, UPGRADES } from './config.js';
 import { Input } from './core/input.js';
 import { audio } from './core/audio.js';
 import { Poki } from './core/poki.js';
@@ -86,20 +86,28 @@ export class Game {
 
   // ---------------- canvas sizing ----------------
   resize() {
-    const vw = window.innerWidth, vh = window.innerHeight;
-    let w = vw, h = vw * 9 / 16;
-    if (h > vh) { h = vh; w = vh * 16 / 9; }
+    const vw = Math.max(1, window.innerWidth), vh = Math.max(1, window.innerHeight);
+    // The view is always 720 logical units tall. Its width follows the screen shape between
+    // 4:3 and ~20:9, so phones, tablets and laptop windows are filled without black bars.
+    // Shapes outside that range get thin bars on the sides (very wide) or top and bottom (tall).
+    const aspect = vw / vh;
+    const logicalW = Math.round(Math.min(VIEW_MAX_W, Math.max(VIEW_MIN_W, VIEW_H * aspect)) / 2) * 2;
+    let h = vh, w = vh * logicalW / VIEW_H;
+    if (w > vw) { w = vw; h = vw * VIEW_H / logicalW; }
     w = Math.floor(w); h = Math.floor(h);
     this.stage.style.width = w + 'px';
     this.stage.style.height = h + 'px';
-    document.documentElement.style.setProperty('--u', (w / VIEW_W).toString());
+    document.documentElement.style.setProperty('--u', (h / VIEW_H).toString());
     const dprCap = this.quality() === 'low' ? 1 : 2;
     const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
-    const cw = Math.max(320, Math.round(w * dpr)), ch = Math.round(cw * 9 / 16);
-    if (this.canvas.width !== cw || this.canvas.height !== ch) {
+    const ch = Math.max(180, Math.round(h * dpr));
+    const scale = ch / VIEW_H;
+    const cw = Math.round(logicalW * scale);
+    if (this.canvas.width !== cw || this.canvas.height !== ch || VIEW_W !== logicalW) {
+      setViewWidth(logicalW);
       this.canvas.width = cw;
       this.canvas.height = ch;
-      this.scale = cw / VIEW_W;
+      this.scale = scale;
       this.menuBg.build(this.scale);
       if (this.level) this.level.setScale(this.scale);
     }
@@ -118,6 +126,8 @@ export class Game {
       if (this.input.consumePause()) {
         this.pause();
       } else {
+        // Poki: gameplayStart fires on the player's first input, not when the level appears.
+        if (this.input.consumeAny() && !Poki.inGameplay) Poki.gameplayStart();
         this.acc += dt;
         let n = 0;
         while (this.acc >= STEP && n < 12) {
@@ -204,6 +214,13 @@ export class Game {
     audio.playSong(MENU_SONG);
   }
 
+  // First unlocked level not yet completed, or null once every level is done.
+  nextLevel() {
+    const max = Math.min(this.save.unlocked, LEVEL_COUNT);
+    for (let i = 0; i < max; i++) if (!this.save.levels[i]) return i;
+    return null;
+  }
+
   levelEvents() {
     return {
       hud: () => {},
@@ -238,7 +255,7 @@ export class Game {
     this.input.setEnabled(true);
     this.input.autoFireStick = this.save.settings.autofire;
     audio.playSong(THEMES[index].music);
-    Poki.gameplayStart();
+    // gameplayStart is sent from frame() on the first key, click or touch.
   }
 
   adStarted() {
@@ -275,9 +292,15 @@ export class Game {
     if (this.state === 'playing' && !this.adRunning) this.pause();
   }
 
-  resume() {
-    if (this.state !== 'paused' || !this.level) return;
+  async resume() {
+    if (this.state !== 'paused' || !this.level || this.resuming) return;
+    this.resuming = true;
     this.ui.hide();
+    // Poki flow for unpausing: gameplayStop (sent on pause) -> commercialBreak -> gameplayStart.
+    // Poki decides whether an ad actually shows; most of the time it returns at once.
+    await this.runAd(() => Poki.commercialBreak(() => this.adStarted()));
+    this.resuming = false;
+    if (this.state !== 'paused' || !this.level) return;
     this.ui.showHud(true);
     this.ui.resetHud();
     audio.paused = false;
@@ -287,7 +310,7 @@ export class Game {
     this.last = performance.now();
     this.input.clear();
     this.input.setEnabled(true);
-    Poki.gameplayStart();
+    // gameplayStart is sent from frame() on the next input.
   }
 
   onEscapeInMenu() {
@@ -332,7 +355,13 @@ export class Game {
   // ---------------- UI actions ----------------
   async onAction(action, data = {}) {
     switch (action) {
-      case 'play': this.toLevels(); break;
+      case 'play': {
+        // Straight into the next unplayed level; the level map is one tap away under "Levels".
+        const n = this.nextLevel();
+        if (n === null) this.toLevels(); else this.startLevel(n);
+        break;
+      }
+      case 'levels': this.toLevels(); break;
       case 'start': this.startLevel(parseInt(data.level, 10)); break;
       case 'armory':
         this.ui.armory(this.save, Poki.adsPossible);
@@ -350,7 +379,7 @@ export class Game {
       case 'restart':
         audio.paused = false;
         audio.setMuted(false);
-        this.startLevel(this.levelIndex, { skipAd: this.state === 'paused' });
+        this.startLevel(this.levelIndex);
         break;
       case 'map':
         audio.paused = false;
@@ -421,8 +450,6 @@ export class Game {
       writeSave(this.save);
       audio.play('chest');
       this.ui.toast(`+${r.coins / 2} bonus coins!`);
-    } else {
-      this.ui.toast('No reward this time');
     }
     this.ui.complete(r, this.save, false, r.index === LEVEL_COUNT - 1);
   }
@@ -431,7 +458,6 @@ export class Game {
     if (this.revived || !this.level) return;
     const ok = await this.runAd(() => Poki.rewardedBreak(() => this.adStarted()));
     if (!ok) {
-      this.ui.toast('No reward this time');
       this.ui.gameover(this.level, false);
       this.revived = true;
       return;
@@ -446,7 +472,7 @@ export class Game {
     this.input.clear();
     this.input.setEnabled(true);
     audio.playSong(THEMES[this.levelIndex].music);
-    Poki.gameplayStart();
+    // gameplayStart is sent from frame() on the next input.
   }
 
   async bonusCoins() {
@@ -456,8 +482,6 @@ export class Game {
       writeSave(this.save);
       audio.play('chest');
       this.ui.toast('+100 coins!');
-    } else {
-      this.ui.toast('No reward this time');
     }
     this.ui.armory(this.save, Poki.adsPossible);
   }

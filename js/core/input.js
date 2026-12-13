@@ -71,7 +71,7 @@ export class Input {
       if (e.pointerType !== 'mouse') return;
       toLogical(e);
       this.aimMode = 'mouse';
-      if (e.button === 0) { this.mouse.down = true; if (this.enabled) this._shootEdge = true; }
+      if (e.button === 0) { this.mouse.down = true; if (this.enabled) { this._shootEdge = true; this._anyEdge = true; } }
     });
     window.addEventListener('pointerup', (e) => {
       if (e.pointerType === 'mouse' && e.button === 0) this.mouse.down = false;
@@ -106,7 +106,7 @@ export class Input {
         e.preventDefault();
         this._gesture();
         el.setPointerCapture(e.pointerId);
-        if (this.enabled) set(true);
+        if (this.enabled) { set(true); this._anyEdge = true; }
       });
       const up = (e) => { e.preventDefault(); set(false); };
       el.addEventListener('pointerup', up);
@@ -133,6 +133,7 @@ export class Input {
         this._gesture();
         if (!this.enabled) return;
         id = e.pointerId;
+        this._anyEdge = true;
         stickEl.setPointerCapture(id);
         this.stick.active = true;
         this.aimMode = 'stick';
@@ -170,6 +171,8 @@ export class Input {
   consumePause() { const p = this._pauseEdge; this._pauseEdge = false; return p; }
   peekJump() { return this._jumpEdge; }
   clearShootEdge() { this._shootEdge = false; }
+  // True once after any key, click or touch control press since the last call (first-input detection).
+  consumeAny() { const a = this._anyEdge; this._anyEdge = false; return a && this.enabled; }
 
   clear() {
     this.keys.clear();
@@ -180,6 +183,7 @@ export class Input {
     this._jumpEdge = false;
     this._pauseEdge = false;
     this._shootEdge = false;
+    this._anyEdge = false;
     if (this.touchRoot) for (const el of this.touchRoot.querySelectorAll('.active')) el.classList.remove('active');
   }
 

@@ -1,4 +1,5 @@
-/* Treasure Rush: layout, HUD, menus, touch controls. Everything scales with --u (stage width / 1280). */
+/* Treasure Rush: layout, HUD, menus, touch controls. Everything scales with --u (stage height / 720).
+   --sl/--sr/--sb keep HUD, menus and touch buttons clear of phone notches and home bars. */
 :root {
   --u: 1;
   --gold: #ffcf4a;
@@ -10,6 +11,10 @@
   --muted: #cdbfe8;
   --danger: #ff5a5f;
   --good: #7be07b;
+  --sl: env(safe-area-inset-left, 0px);
+  --sr: env(safe-area-inset-right, 0px);
+  --sb: env(safe-area-inset-bottom, 0px);
+  --st: env(safe-area-inset-top, 0px);
   --font: "Trebuchet MS", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
 }
 
@@ -52,7 +57,7 @@ body:not(.in-game) #game { cursor: default; }
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  padding: calc(14px * var(--u)) calc(18px * var(--u));
+  padding: max(calc(14px * var(--u)), var(--st)) max(calc(18px * var(--u)), var(--sr)) calc(14px * var(--u)) max(calc(18px * var(--u)), var(--sl));
   pointer-events: none;
   z-index: 5;
 }
@@ -193,7 +198,7 @@ body:not(.in-game) #game { cursor: default; }
   width: 100%; height: 100%;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: calc(16px * var(--u));
-  padding: calc(24px * var(--u)) calc(40px * var(--u));
+  padding: max(calc(24px * var(--u)), var(--st)) max(calc(40px * var(--u)), var(--sr)) max(calc(24px * var(--u)), var(--sb)) max(calc(40px * var(--u)), var(--sl));
   animation: fadeIn 0.25s ease;
 }
 .screen-pause, .screen-complete, .screen-gameover, .screen-confirm, .screen-finale { background: rgba(8, 4, 24, 0.55); }
@@ -237,8 +242,11 @@ body:not(.in-game) #game { cursor: default; }
 .btn-big { font-size: calc(30px * var(--u)); padding: calc(14px * var(--u)) calc(40px * var(--u)); }
 .btn-small { font-size: calc(16px * var(--u)); padding: calc(6px * var(--u)) calc(16px * var(--u)); }
 .btn-danger { background: linear-gradient(#ff6b6b, #c22d3a); box-shadow: 0 calc(5px * var(--u)) 0 #6d0f18; }
-.btn-reward { background: linear-gradient(#4ee08a, #18a35a); box-shadow: 0 calc(5px * var(--u)) 0 #0b5a2f; }
-.ad-tag { font-size: calc(11px * var(--u)); background: rgba(0, 0, 0, 0.35); border-radius: calc(6px * var(--u)); padding: calc(2px * var(--u)) calc(6px * var(--u)); letter-spacing: 0.1em; }
+.btn-continue { min-width: calc(190px * var(--u)); }
+/* Rewarded-ad buttons: blue (never green, per Poki), smaller than the continue button, always shown below or beside it. */
+.btn-reward { font-size: calc(17px * var(--u)); padding: calc(8px * var(--u)) calc(18px * var(--u)); background: linear-gradient(#4fa8ff, #2463d6); box-shadow: 0 calc(5px * var(--u)) 0 #0f2f73, 0 calc(8px * var(--u)) calc(14px * var(--u)) rgba(0, 0, 0, 0.35); }
+.btn-reward:active:not([disabled]) { box-shadow: 0 calc(2px * var(--u)) 0 #0f2f73; }
+.ad-icon { font-size: 1.25em; line-height: 1; text-shadow: none; }
 
 .main-stats { display: flex; gap: calc(12px * var(--u)); }
 .purse {
@@ -347,12 +355,12 @@ body.touch .desktop-only { display: none; }
 #touch { position: absolute; inset: 0; pointer-events: none; z-index: 4; display: none; }
 body.touch.in-game #touch { display: block; }
 body.ad-playing #touch, body.ad-playing #hud { visibility: hidden; }
-.touch-left { position: absolute; left: calc(28px * var(--u)); bottom: calc(26px * var(--u)); display: flex; gap: calc(18px * var(--u)); }
-.touch-right { position: absolute; right: calc(28px * var(--u)); bottom: calc(26px * var(--u)); display: flex; align-items: flex-end; gap: calc(22px * var(--u)); }
+.touch-left { position: absolute; left: calc(28px * var(--u) + var(--sl)); bottom: calc(26px * var(--u) + var(--sb)); display: flex; gap: calc(18px * var(--u)); }
+.touch-right { position: absolute; right: calc(28px * var(--u) + var(--sr)); bottom: calc(26px * var(--u) + var(--sb)); display: flex; align-items: flex-end; gap: calc(22px * var(--u)); }
 .touch-actions { display: flex; flex-direction: column; gap: calc(16px * var(--u)); align-items: center; }
 .tbtn {
   pointer-events: auto; touch-action: none;
-  width: calc(112px * var(--u)); height: calc(112px * var(--u));
+  width: max(calc(112px * var(--u)), 56px); height: max(calc(112px * var(--u)), 56px);
   border-radius: 50%;
   border: calc(4px * var(--u)) solid rgba(255, 255, 255, 0.75);
   background: rgba(30, 18, 70, 0.45);
@@ -362,11 +370,11 @@ body.ad-playing #touch, body.ad-playing #hud { visibility: hidden; }
 .tbtn svg { width: 46%; height: 46%; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .tbtn.active { background: rgba(255, 207, 74, 0.6); transform: scale(0.94); }
 .tbtn-jump { background: rgba(40, 160, 90, 0.5); }
-.tbtn-shoot { width: calc(96px * var(--u)); height: calc(96px * var(--u)); background: rgba(220, 70, 70, 0.5); }
+.tbtn-shoot { width: max(calc(96px * var(--u)), 50px); height: max(calc(96px * var(--u)), 50px); background: rgba(220, 70, 70, 0.5); }
 .stick {
   pointer-events: auto; touch-action: none;
   position: relative;
-  width: calc(190px * var(--u)); height: calc(190px * var(--u));
+  width: max(calc(190px * var(--u)), 92px); height: max(calc(190px * var(--u)), 92px);
   border-radius: 50%;
   border: calc(4px * var(--u)) solid rgba(255, 255, 255, 0.55);
   background: radial-gradient(circle, rgba(30, 18, 70, 0.25), rgba(30, 18, 70, 0.5));

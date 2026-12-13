@@ -112,6 +112,8 @@ export class Game {
       if (this.level) this.level.setScale(this.scale);
     }
     document.body.classList.toggle('portrait', vh > vw);
+    // The rotate prompt covers the game on phones held upright, so pause instead of playing blind.
+    if (vh > vw && this.input && this.input.isTouch) this.autoPause();
   }
 
   // ---------------- main loop ----------------

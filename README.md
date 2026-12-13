@@ -133,3 +133,7 @@ Treasure Rush uses **no third-party assets**:
 - No external fonts are loaded; the game uses the device's system fonts.
 
 The only external script is the official Poki SDK.
+
+## Publishing on Poki
+
+Run `npm run build:poki` to make `dist/treasure-rush-poki.zip`. See [POKI.md](POKI.md) for the checklist and submission steps.

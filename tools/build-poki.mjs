@@ -2,6 +2,7 @@
 // with index.html at the root of the zip. No dependencies; runs on Windows, macOS and Linux.
 //   npm run build:poki
 // What it does on top of a plain copy:
+//   - removes the home-screen manifest links (Poki's player handles fullscreen)
 //   - removes the local test switches (?devads=1 simulated ads, ?pokiDebug=1) from js/core/poki.js
 //   - checks that the only outside address the game loads is the Poki SDK
 import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, statSync } from 'node:fs';
@@ -33,6 +34,14 @@ function transform(rel, text) {
     const before = text;
     text = text.replace(/\n\s*\/\/ \?touch=1[^\n]*\n\s*const forceTouch = [^;]+;/, '\n    const forceTouch = false;');
     if (text === before || /touch=1/.test(text)) throw new Error('Could not strip the touch test switch from js/core/input.js');
+  }
+  if (rel === 'index.html') {
+    // Poki's player owns fullscreen and installs, so drop the home-screen manifest and icon links.
+    const before = text;
+    text = text.replace(/\n\s*<!-- Home-screen install[^\n]*-->/, '');
+    text = text.replace(/\n\s*<link rel="manifest"[^>]*>/, '');
+    text = text.replace(/\n\s*<link rel="apple-touch-icon"[^>]*>/, '');
+    if (text === before || /rel="manifest"|apple-touch-icon/.test(text)) throw new Error('Could not strip the manifest links from index.html');
   }
   return text;
 }

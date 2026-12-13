@@ -2,11 +2,14 @@
 import { THEMES } from '../world/themes.js';
 import { UPGRADES, LEVEL_COUNT, PLAYER } from '../config.js';
 import { drawPortrait } from '../art/characters.js';
+import { Fullscreen } from '../core/fullscreen.js';
 
 const HEART = '<svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 21.4l-1.4-1.3C5.4 15.4 2 12.3 2 8.5 2 5.4 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.1C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.4 22 8.5c0 3.8-3.4 6.9-8.6 11.6L12 21.4z"/></svg>';
 const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.8.8-5 4.7 1.3 6.7L12 17.6l-6 3.3 1.3-6.7-5-4.7 6.8-.8z"/></svg>';
 const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0110 0v3h1.5c.8 0 1.5.7 1.5 1.5v9c0 .8-.7 1.5-1.5 1.5h-13C4.7 22 4 21.3 4 20.5v-9C4 10.7 4.7 10 5.5 10H7zm2 0h6V7a3 3 0 00-6 0v3z"/></svg>';
 const PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4.5" height="16" rx="1.5"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.5"/></svg>';
+const FS_ENTER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6v2.5H5.5V9zM15 3h6v6h-2.5V5.5H15zM21 15v6h-6v-2.5h3.5V15zM9 21H3v-6h2.5v3.5H9z"/></svg>';
+const FS_EXIT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3H9v6H3V6.5h3.5zM15 3h2.5v3.5H21V9h-6zM21 15v2.5h-3.5V21H15v-6zM9 21H6.5v-3.5H3V15h6z"/></svg>';
 // Poki rule: rewarded-ad buttons carry a clear video icon and are never green.
 const AD = '<span class="ad-icon" aria-hidden="true">🎬</span>';
 
@@ -23,6 +26,7 @@ export class UI {
     this.current = null;
     this.hudCache = {};
     this.buildHud();
+    this.setupFullscreen();
     this.screens.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-action]');
       if (!btn || btn.disabled) return;
@@ -54,6 +58,7 @@ export class UI {
       <div class="hud-right">
         <div class="coin-chip"><span class="coin-icon"></span><span class="coin-count">0</span></div>
         <div class="score-chip">0</div>
+        <button class="icon-btn fs-btn" aria-label="Full screen">${FS_ENTER}</button>
         <button class="icon-btn pause-btn" aria-label="Pause">${PAUSE}</button>
       </div>`;
     const pc = this.hud.querySelector('.portrait');
@@ -66,8 +71,38 @@ export class UI {
     this.levelChip = this.hud.querySelector('.level-chip');
     this.hud.querySelector('.pause-btn').addEventListener('click', (e) => {
       e.preventDefault();
+      e.currentTarget.blur();
       this.game.onAction('pause');
     });
+  }
+
+  // Fullscreen: one button in the HUD while playing, one in the corner on menus.
+  setupFullscreen() {
+    const corner = document.createElement('button');
+    corner.className = 'icon-btn fs-btn fs-corner';
+    corner.id = 'fs-corner';
+    document.getElementById('stage').appendChild(corner);
+    document.body.classList.toggle('no-fs', !Fullscreen.available);
+    const sync = () => {
+      const on = Fullscreen.active;
+      document.body.classList.toggle('is-fs', on);
+      for (const b of document.querySelectorAll('.fs-btn')) {
+        b.innerHTML = on ? FS_EXIT : FS_ENTER;
+        b.setAttribute('aria-label', on ? 'Exit full screen' : 'Full screen');
+        b.title = on ? 'Exit full screen' : 'Full screen';
+      }
+    };
+    for (const b of document.querySelectorAll('.fs-btn')) {
+      b.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        b.blur(); // so Space (jump) never presses it again
+        this.game.sfx('click');
+        Fullscreen.toggle();
+      });
+    }
+    Fullscreen.onChange(sync);
+    sync();
   }
 
   showHud(v) {
@@ -143,6 +178,7 @@ export class UI {
     this.current = name;
     this.screens.innerHTML = `<div class="screen screen-${name}">${html}</div>`;
     this.screens.classList.add('open');
+    document.body.classList.add('menu-open');
     const first = this.screens.querySelector('[data-focus]') || this.screens.querySelector('button:not([disabled])');
     if (first && !document.body.classList.contains('touch')) first.focus({ preventScroll: true });
   }
@@ -151,6 +187,7 @@ export class UI {
     this.current = null;
     this.screens.innerHTML = '';
     this.screens.classList.remove('open');
+    document.body.classList.remove('menu-open');
   }
 
   coinsLine(save) {
@@ -177,7 +214,8 @@ export class UI {
         <div class="purse">${STAR}<span>${stars} / ${LEVEL_COUNT * 3}</span></div>
         <div class="purse relic-mini"><span class="relic-icon"></span><span>${relics} / ${LEVEL_COUNT} relics</span></div>
       </div>
-      <div class="controls-hint desktop-only">A/D move · Space jump · Mouse aim · Click shoot · Esc pause</div>`);
+      <div class="controls-hint desktop-only">A/D move · Space jump · Mouse aim · Click shoot · Esc pause</div>
+      ${Fullscreen.showIosTip ? '<div class="controls-hint ios-tip">For full screen on iPhone: tap Share, then Add to Home Screen, and play from there.</div>' : ''}`);
   }
 
   levels(save) {

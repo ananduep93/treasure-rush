@@ -23,6 +23,7 @@ export class Input {
     this.isTouch = false;
     this._jumpEdge = false;
     this._pauseEdge = false;
+    this._shootEdge = false; // a quick click/tap always fires one shot
     this._anyEdge = false;
     this.onFirstGesture = null;
     this._bind();
@@ -44,7 +45,7 @@ export class Input {
       if (!this.keys.has(e.code)) {
         if (JUMP.includes(e.code)) this._jumpEdge = true;
         if (PAUSE.includes(e.code)) this._pauseEdge = true;
-        if (SHOOT.includes(e.code)) this.aimMode = 'facing';
+        if (SHOOT.includes(e.code)) { this.aimMode = 'facing'; this._shootEdge = true; }
         this._anyEdge = true;
       }
       this.keys.add(e.code);
@@ -70,7 +71,7 @@ export class Input {
       if (e.pointerType !== 'mouse') return;
       toLogical(e);
       this.aimMode = 'mouse';
-      if (e.button === 0) this.mouse.down = true;
+      if (e.button === 0) { this.mouse.down = true; if (this.enabled) this._shootEdge = true; }
     });
     window.addEventListener('pointerup', (e) => {
       if (e.pointerType === 'mouse' && e.button === 0) this.mouse.down = false;
@@ -97,6 +98,7 @@ export class Input {
       const name = el.dataset.btn;
       const set = (v) => {
         if (v && name === 'jump' && !this.touch.jump) this._jumpEdge = true;
+        if (v && name === 'shoot' && !this.touch.shoot) this._shootEdge = true;
         this.touch[name] = v;
         el.classList.toggle('active', v);
       };
@@ -161,12 +163,13 @@ export class Input {
   get jumpHeld() { return this.enabled && (this.has(JUMP) || this.touch.jump); }
   get shootHeld() {
     if (!this.enabled) return false;
-    if (this.has(SHOOT) || this.mouse.down || this.touch.shoot) return true;
+    if (this._shootEdge || this.has(SHOOT) || this.mouse.down || this.touch.shoot) return true;
     return this.autoFireStick && this.stick.active && Math.hypot(this.stick.x, this.stick.y) > 0.55;
   }
   consumeJump() { const j = this._jumpEdge; this._jumpEdge = false; return j && this.enabled; }
   consumePause() { const p = this._pauseEdge; this._pauseEdge = false; return p; }
   peekJump() { return this._jumpEdge; }
+  clearShootEdge() { this._shootEdge = false; }
 
   clear() {
     this.keys.clear();
@@ -176,6 +179,7 @@ export class Input {
     this.stick.x = this.stick.y = 0;
     this._jumpEdge = false;
     this._pauseEdge = false;
+    this._shootEdge = false;
     if (this.touchRoot) for (const el of this.touchRoot.querySelectorAll('.active')) el.classList.remove('active');
   }
 

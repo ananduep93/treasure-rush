@@ -141,6 +141,9 @@ export class Player {
         audio.play('overheat');
         level.particles.burst(this.feetX, this.feetY - 50, 10, { speed: 90, dir: -Math.PI / 2, spread: 1.5, color: 'rgba(200,200,210,0.6)', life: 0.7, size: 6, type: 'smoke' });
       }
+      if (input.clearShootEdge) input.clearShootEdge();
+    } else if (this.overheat > 0 && input.clearShootEdge) {
+      input.clearShootEdge();
     }
 
     // --- animation phase ---

@@ -97,7 +97,7 @@ export class Game {
   controlBarHeight() {
     const tu = window.innerHeight / VIEW_H;
     const ts = { normal: 1, large: 1.15, xl: 1.3 }[this.save.settings.touchSize] || 1;
-    const bh = Math.min(88, Math.max(50, 108 * tu)) * ts;
+    const bh = Math.min(110, Math.max(58, 140 * tu)) * ts;
     return Math.round(bh + 12);
   }
 

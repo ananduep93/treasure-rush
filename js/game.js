@@ -128,6 +128,8 @@ export class Game {
     this.stage.style.width = w + 'px';
     this.stage.style.height = h + 'px';
     document.documentElement.style.setProperty('--u', (h / VIEW_H).toString());
+    document.documentElement.style.setProperty('--gu', (h / VIEW_H).toString());
+    document.documentElement.style.setProperty('--su', (window.innerHeight / VIEW_H).toString());
     const dprCap = this.quality() === 'low' ? 1 : 2;
     const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
     const ch = Math.max(180, Math.round(h * dpr));

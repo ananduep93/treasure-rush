@@ -384,6 +384,11 @@ body.touch-layout:not(.in-game) #touch .touch-right,
 body.ad-playing #touch .move-zone,
 body.ad-playing #touch .touch-right { visibility: hidden; }
 body.ad-playing #hud { visibility: hidden; }
+/* With the bar on, menus (pause, level complete, game over, settings) cover the whole screen,
+   bar included, and are scaled to the screen rather than the smaller game, so their buttons
+   stay easy to tap. The HUD gets a size floor for the same reason. --su = screen height / 720. */
+body.touch-layout #screens { position: fixed; inset: 0; z-index: 20; --u: var(--su, 1); font-size: calc(18px * var(--u)); }
+body.touch-layout #hud { --u: max(var(--gu, 1), 0.5); }
 
 .move-zone {
   pointer-events: auto; touch-action: none;
@@ -466,6 +471,7 @@ body.touch.portrait #rotate { display: flex; }
 }
 /* On menus the corner button shows; while playing, the HUD has its own next to pause. */
 body.in-game:not(.menu-open) .fs-corner { display: none; }
+body.touch-layout .fs-corner { position: fixed; --u: var(--su, 1); }
 body.no-fs .fs-btn { display: none; }
 .fs-btn svg { width: 56%; height: 56%; }
 .ios-tip { color: #ffe9a8; }

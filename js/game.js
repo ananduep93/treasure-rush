@@ -109,6 +109,17 @@ export class Game {
     return on;
   }
 
+  // Phones: how far (in level units) the camera may look past each end of the level, so the hero
+  // starts and finishes in the clear middle, not under the arrows or FIRE/JUMP.
+  applyCamPad() {
+    if (!this.level) return;
+    if (!this.barOn) { this.level.camPadL = 0; this.level.camPadR = 0; return; }
+    const b = this.touchButtonSize();
+    const k = VIEW_H / Math.max(1, this.stage.clientHeight || window.innerHeight);
+    this.level.camPadL = Math.round((18 + 2 * b + 14 + 16) * k);
+    this.level.camPadR = Math.round((18 + 1.8 * b + 18 + 16) * k);
+  }
+
   resize() {
     this.barOn = this.layoutControls();
     const vw = Math.max(1, window.innerWidth), vh = Math.max(1, window.innerHeight);
@@ -141,6 +152,7 @@ export class Game {
     }
     const upright = window.innerHeight > window.innerWidth;
     document.body.classList.toggle('portrait', upright);
+    this.applyCamPad();
     // The rotate prompt covers the game on phones held upright, so pause instead of playing blind.
     if (upright && this.input && this.input.isTouch) this.autoPause();
   }
@@ -282,6 +294,8 @@ export class Game {
     this.level = new Level(index, this.save.upgrades, this.levelEvents(), this.quality());
     this.level.shakeEnabled = this.save.settings.shake;
     this.level.setScale(this.scale);
+    this.applyCamPad();
+    this.level.camera(1, true);
     this.ui.resetHud();
     this.ui.showHud(true);
     this.ui.banner(index);
@@ -467,7 +481,7 @@ export class Game {
     const k = { normal: 1, large: 1.15, xl: 1.3 }[this.save.settings.touchSize] || 1;
     const t = document.getElementById('touch');
     if (t) t.style.setProperty('--ts', String(k));
-    if (this.barOn) this.layoutControls(); // resize the buttons
+    if (this.barOn) { this.layoutControls(); this.applyCamPad(); } // resize the buttons
   }
 
   buy(key) {

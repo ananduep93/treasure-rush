@@ -645,7 +645,7 @@ export class Background {
 
   drawLayers(ctx, camX, camY, levelH, time) {
     for (const L of this.layers) {
-      const off = -((camX * L.par) % LW);
+      const off = -((((camX * L.par) % LW) + LW) % LW); // also right for a camera left of 0
       const y = L.top + this.vOffset(camY, levelH, L.par * 0.5);
       for (let x = off; x < VIEW_W; x += LW) ctx.drawImage(L.canvas, x, y, LW, L.h);
       if (y > 0 && L === this.layers[this.layers.length - 1]) {

@@ -315,7 +315,10 @@ export class Level {
     this.look += (lookT - this.look) * Math.min(1, dt * 2.2);
     let tx = p.cx - VIEW_W * 0.45 + this.look;
     let ty = p.cy - VIEW_H * 0.55;
-    tx = clamp(tx, 0, Math.max(0, m.pxW - VIEW_W));
+    // camPadL/R (phones): let the camera look past the map's edges by the width of the corner
+    // buttons, so at the start and end of a level the hero isn't under the controls.
+    const padL = this.camPadL || 0, padR = this.camPadR || 0;
+    tx = clamp(tx, -padL, Math.max(-padL, m.pxW - VIEW_W + padR));
     ty = clamp(ty, 0, Math.max(0, m.pxH - VIEW_H));
     if (snap) { this.camX = tx; this.camY = ty; return; }
     this.camX += (tx - this.camX) * Math.min(1, dt * 7);

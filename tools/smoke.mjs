@@ -24,6 +24,8 @@ for (let i = 0; i < LEVEL_COUNT; i++) {
     // Cycle through narrow (4:3), standard (16:9), wide (~20:9) and phone-with-control-bar views.
     setViewWidth([VIEW_MIN_W, 1280, VIEW_MAX_W, VIEW_BAR_MAX_W][i % 4]);
     level = new Level(i, { hearts: 3, power: 3, rate: 3 }, events, i % 2 ? 'low' : 'high');
+    // Every other level: phone camera that may look past the level's ends (side walls drawn).
+    if (i % 2 === 0) { level.camPadL = 460; level.camPadR = 420; level.camera(1, true); }
     level.setScale(i % 3 === 0 ? 1.5 : 1);
   } catch (e) {
     console.error(`Level ${i + 1}: build failed`, e);

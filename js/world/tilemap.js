@@ -123,8 +123,24 @@ export class TileMap {
   }
 
   draw(ctx, art, camX, camY, time, liquid) {
-    const c0 = Math.max(0, Math.floor(camX / TILE) - 1), c1 = Math.min(this.w - 1, Math.floor((camX + VIEW_W) / TILE) + 1);
+    const rc0 = Math.floor(camX / TILE) - 1, rc1 = Math.floor((camX + VIEW_W) / TILE) + 1;
+    const c0 = Math.max(0, rc0), c1 = Math.min(this.w - 1, rc1);
     const r0 = Math.max(0, Math.floor(camY / TILE) - 1), r1 = Math.min(this.h - 1, Math.floor((camY + VIEW_H) / TILE) + 1);
+    // The side walls beyond the map's edges (shown when the phone camera looks past an edge so
+    // the hero stays clear of the corner buttons).
+    if (rc0 < 0 || rc1 >= this.w) {
+      for (let r = r0; r <= r1; r++) {
+        for (let c = rc0; c <= rc1; c++) {
+          if (c >= 0 && c < this.w) continue;
+          let m = 0;
+          if (r === 0) m |= 1;
+          if (c === -1 && !this.isSolid(0, r)) m |= 2;
+          if (c === this.w && !this.isSolid(this.w - 1, r)) m |= 8;
+          const v = (((c * 7 + r * 13) % 4) + 4) % 4;
+          art.draw(ctx, T.SOLID, m, v, c * TILE - camX, r * TILE - camY);
+        }
+      }
+    }
     // liquids behind
     for (let r = r0; r <= r1; r++) {
       for (let c = c0; c <= c1; c++) {

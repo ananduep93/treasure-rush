@@ -1,6 +1,6 @@
 {
   "name": "treasure-rush",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Treasure Rush: an HTML5 2.5D side-scrolling treasure-hunting action platformer (vanilla JS + Canvas, Poki-ready).",
   "type": "module",

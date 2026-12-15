@@ -352,98 +352,52 @@ body.touch .desktop-only { display: none; }
 .spinner { width: calc(56px * var(--u)); height: calc(56px * var(--u)); border-radius: 50%; border: calc(6px * var(--u)) solid rgba(255, 255, 255, 0.2); border-top-color: var(--gold); animation: spin 0.8s linear infinite; }
 
 /* ---------------- touch controls ---------------- */
-/* On phones and tablets the controls live outside the game while a level is on screen
-   (body.touch-layout, set by Game.resize), so no button ever covers the hero, enemies or ground.
-   - body.touch-side (most phones held sideways): the game keeps the full height; the arrows sit in
-     a panel on the left and FIRE over JUMP in a panel on the right (#touch::before / ::after).
-   - body.touch-bar (tablets, 16:9 phones): one bar under the game.
-   Game.controlLayout() sets --bh (button size), --side-l, --side-r and --bar-space in px. */
+/* On phones and tablets, while a level is on screen (body.touch-layout, set by Game.resize), the
+   game fills the whole screen and the big controls float on top in the bottom corners: arrows
+   bottom-left, FIRE and JUMP bottom-right. The camera keeps the hero in the clear middle.
+   --bh is the button size in px, set by Game.touchButtonSize() (screen size x Button size). */
 #touch {
   --bh: 80px;
-  --bar: calc(var(--bh) + 12px);
-  /* Ground colours of the current level (set by Game.startLevel from the theme's tiles). */
-  --p-top: #79c74a; --p-topd: #3e8a2c; --p-face: #857d8f; --p-faced: #4f4860; --p-mortar: #615a72;
-  position: fixed; left: 0; right: 0; bottom: 0;
+  position: fixed; inset: 0;
   z-index: 4;
   display: none;
   pointer-events: none;
 }
 body.touch-layout #touch { display: block; }
 #touch, #touch * { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
-/* Side layout: each action button's touch area reaches across its panel. */
-body.touch-side .tbtn::before { inset: -8px -14px; border-radius: 30%; }
-
-/* Bar under the game, drawn like the level's own ground: a grass/sand/snow lip on stone blocks. */
-body.touch-bar { padding-bottom: calc(var(--bar-space, 0px) + var(--sb)); }
-body.touch-bar #touch {
-  height: calc(var(--bar) + var(--sb));
-  padding-bottom: var(--sb);
-  background:
-    linear-gradient(var(--p-top), var(--p-top) 55%, var(--p-topd)) top / 100% 7px no-repeat,
-    linear-gradient(rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0.35)),
-    repeating-linear-gradient(180deg, transparent 0 7px, var(--p-mortar) 7px 9px, transparent 9px 31px),
-    repeating-linear-gradient(90deg, transparent 0 46px, var(--p-mortar) 46px 48px),
-    linear-gradient(var(--p-face), var(--p-faced));
-  box-shadow: 0 -4px 10px rgba(0, 0, 0, 0.35);
-}
-
-/* Side panels: stone pillars with the level's lip on top, the game in between at full height. */
-body.touch-side { padding-left: calc(var(--side-l, 0px) + var(--sl)); padding-right: calc(var(--side-r, 0px) + var(--sr)); }
-body.touch-side #touch { top: 0; }
-body.touch-side #touch::before,
-body.touch-side #touch::after {
-  content: ""; position: absolute; top: 0; bottom: 0;
-  background:
-    linear-gradient(var(--p-top), var(--p-top) 55%, var(--p-topd)) top / 100% 7px no-repeat,
-    linear-gradient(rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0.35)),
-    repeating-linear-gradient(180deg, transparent 0 7px, var(--p-mortar) 7px 9px, transparent 9px 31px),
-    repeating-linear-gradient(90deg, transparent 0 46px, var(--p-mortar) 46px 48px),
-    linear-gradient(var(--p-face), var(--p-faced));
-}
-body.touch-side #touch::before { left: 0; width: calc(var(--side-l, 0px) + var(--sl)); box-shadow: 4px 0 10px rgba(0, 0, 0, 0.35); }
-body.touch-side #touch::after { right: 0; width: calc(var(--side-r, 0px) + var(--sr)); box-shadow: -4px 0 10px rgba(0, 0, 0, 0.35); }
-
-/* Paused, level complete, game over: the control space stays (so the game doesn't jump in size)
-   but the buttons are hidden and can't be pressed behind the menu. */
+/* Paused, level complete, game over, ads: the buttons are hidden and can't be pressed. */
 body.touch-layout:not(.in-game) #touch .move-zone,
 body.touch-layout:not(.in-game) #touch .touch-right,
 body.ad-playing #touch .move-zone,
 body.ad-playing #touch .touch-right { visibility: hidden; }
 body.ad-playing #hud { visibility: hidden; }
-/* With the controls on, menus (pause, level complete, game over, settings) cover the whole screen
-   and are scaled to the screen rather than the game, so their buttons stay easy to tap. The HUD
-   gets a size floor for the same reason. --su = screen height / 720. */
+/* Menus (pause, level complete, game over, settings) and the HUD are scaled to the screen.
+   --su = screen height / 720. */
 body.touch-layout #screens { position: fixed; inset: 0; z-index: 20; --u: var(--su, 1); font-size: calc(18px * var(--u)); }
 body.touch-layout #hud { --u: max(var(--gu, 1), 0.5); }
 
-/* Movement: the whole zone is the pad. Left or right of the arrows' middle picks the direction. */
+/* Movement: the whole lower-left of the screen is the pad. Touch or slide left or right of the
+   arrows' middle to pick the direction, so the thumb never has to land exactly on a button. */
 .move-zone {
   pointer-events: auto; touch-action: none;
-  position: absolute; left: 0; top: 0; bottom: var(--sb);
-  width: 50%;
+  position: absolute; left: 0; bottom: 0;
+  width: 36%; height: 62%;
   z-index: 1;
 }
 .move-pad {
   position: absolute;
-  left: calc(14px + var(--sl)); top: 50%;
-  transform: translateY(-50%);
-  display: flex; gap: 12px;
+  left: calc(18px + var(--sl)); bottom: calc(18px + var(--sb));
+  display: flex; gap: 14px;
   pointer-events: none;
 }
+/* Actions: JUMP in the corner under the right thumb, FIRE just left of it and a little higher. */
 .touch-right {
   position: absolute;
-  right: calc(14px + var(--sr)); top: 0; bottom: var(--sb);
-  display: flex; align-items: center; gap: 18px;
+  right: calc(18px + var(--sr)); bottom: calc(16px + var(--sb));
+  display: flex; align-items: flex-end; gap: 18px;
   z-index: 1;
 }
-/* Side layout: arrows low in the left panel, FIRE over JUMP in the right panel, under the thumbs. */
-body.touch-side .move-zone { width: calc(var(--side-l, 0px) + var(--sl)); bottom: 0; }
-body.touch-side .move-pad { left: calc(12px + var(--sl)); top: auto; bottom: max(18%, calc(var(--sb) + 14px)); transform: none; }
-body.touch-side .touch-right {
-  right: 0; width: calc(var(--side-r, 0px) + var(--sr)); padding-right: var(--sr); box-sizing: border-box;
-  bottom: 0; flex-direction: column; justify-content: flex-end; gap: 16px;
-  padding-bottom: max(8%, calc(var(--sb) + 12px));
-}
+.touch-right .tbtn-shoot { margin-bottom: calc(var(--bh) * 0.45); }
 .mv {
   width: var(--bh); height: var(--bh);
   border-radius: 24%;
@@ -464,6 +418,7 @@ body.touch-side .touch-right {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   padding: 0; color: #fff;
   box-shadow: 0 5px 0 var(--btn-base), 0 7px 10px rgba(0, 0, 0, 0.45), inset 0 -6px 10px rgba(0, 0, 0, 0.25);
+  opacity: 0.82;
   transition: transform 0.06s, box-shadow 0.06s, filter 0.06s;
 }
 /* Shine across the top of the dome. */
@@ -472,12 +427,12 @@ body.touch-side .touch-right {
   border-radius: 50%; pointer-events: none;
   background: linear-gradient(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0));
 }
-/* Invisible extra hit area around each action button (kept inside the bar). */
-.tbtn::before { content: ""; position: absolute; inset: -5px; border-radius: 50%; }
+/* Invisible extra hit area around each action button. */
+.tbtn::before { content: ""; position: absolute; inset: -16px; border-radius: 50%; }
 .tbtn svg { position: relative; width: 38%; height: 38%; fill: none; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5)); }
 .tlabel { position: relative; font-size: max(10px, calc(var(--bh) * 0.15)); font-weight: 900; letter-spacing: 0.12em; margin-top: 1%; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); }
 /* Pressed: the button sinks onto its base. */
-.tbtn.active { transform: translateY(4px); box-shadow: 0 1px 0 var(--btn-base), 0 2px 4px rgba(0, 0, 0, 0.4), inset 0 -3px 8px rgba(0, 0, 0, 0.3); filter: brightness(1.15); border-color: var(--gold); }
+.tbtn.active { transform: translateY(4px); box-shadow: 0 1px 0 var(--btn-base), 0 2px 4px rgba(0, 0, 0, 0.4), inset 0 -3px 8px rgba(0, 0, 0, 0.3); filter: brightness(1.15); border-color: var(--gold); opacity: 1; }
 .tbtn-jump {
   --btn-base: #11622f;
   width: calc(var(--bh) - 6px); height: calc(var(--bh) - 6px);

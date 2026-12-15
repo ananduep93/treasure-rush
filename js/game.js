@@ -1,5 +1,5 @@
 // Game shell: canvas sizing, main loop, state machine, Poki flow, saving.
-import { VIEW_W, VIEW_H, VIEW_MIN_W, VIEW_MAX_W, VIEW_BAR_MAX_W, setViewWidth, LEVEL_COUNT, UPGRADES } from './config.js';
+import { VIEW_W, VIEW_H, VIEW_MIN_W, VIEW_MAX_W, setViewWidth, LEVEL_COUNT, UPGRADES } from './config.js';
 import { Input } from './core/input.js';
 import { audio } from './core/audio.js';
 import { Poki } from './core/poki.js';
@@ -86,73 +86,37 @@ export class Game {
   }
 
   // ---------------- canvas sizing ----------------
-  // Phones and tablets: while a level is on screen, the controls get their own space outside the
-  // game (see #touch in style.css), so they never cover the hero.
-  // - Side layout (most phones held sideways): the game keeps the full screen height, the arrows
-  //   sit in a panel on the left and FIRE above JUMP in a panel on the right.
-  // - Bar layout (tablets and 16:9 phones, where the sides are too narrow): a bar under the game.
+  // Phones and tablets: while a level is on screen the game fills the whole screen and the big
+  // controls float on top in the bottom corners (see #touch in style.css). The camera keeps the
+  // hero in the clear middle of the screen, between the arrows and FIRE/JUMP.
   wantsControlBar() {
     return !!(this.input && this.input.isTouch) && window.innerHeight <= window.innerWidth &&
       ['starting', 'playing', 'paused', 'complete', 'gameover'].includes(this.state);
   }
 
-  // Button size and the space the controls take, in CSS pixels (safe areas not included).
-  controlLayout() {
-    const W = window.innerWidth, H = window.innerHeight;
-    const tu = H / VIEW_H;
+  // Button size in CSS pixels: grows with the screen, times the "Button size" setting.
+  touchButtonSize() {
+    const tu = window.innerHeight / VIEW_H;
     const ts = { normal: 1, large: 1.15, xl: 1.3 }[this.save.settings.touchSize] || 1;
-    const want = Math.min(110, Math.max(58, 140 * tu)) * ts;
-    // Side panels: left holds two arrows side by side (2b + 36), right holds FIRE over JUMP (b + 24).
-    // The game between them stays at least 1.45:1, so it never gets too narrow.
-    const room = W - 1.45 * H - 60;
-    const side = Math.floor(Math.min(want, room / 3));
-    if (side >= 56) return { mode: 'side', b: side, left: 2 * side + 36, right: side + 24, bottom: 0 };
-    const b = Math.round(want);
-    return { mode: 'bar', b, left: 0, right: 0, bottom: b + 12 };
+    return Math.round(Math.min(110, Math.max(58, 140 * tu)) * ts);
   }
 
   layoutControls() {
-    const body = document.body;
     const on = this.wantsControlBar();
-    const L = on ? this.controlLayout() : null;
-    body.classList.toggle('touch-layout', on);
-    body.classList.toggle('touch-side', !!L && L.mode === 'side');
-    body.classList.toggle('touch-bar', !!L && L.mode === 'bar');
+    document.body.classList.toggle('touch-layout', on);
     const t = document.getElementById('touch');
-    if (!L) { body.style.removeProperty('--bar-space'); return { x: 0, y: 0 }; }
-    if (t) t.style.setProperty('--bh', L.b + 'px');
-    body.style.setProperty('--bar-space', L.bottom + 'px');
-    body.style.setProperty('--side-l', L.left + 'px');
-    body.style.setProperty('--side-r', L.right + 'px');
-    // The space the controls take, including the phone's safe-area insets.
-    const cs = getComputedStyle(body);
-    return {
-      x: (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0),
-      y: parseFloat(cs.paddingBottom) || 0,
-    };
-  }
-
-  // The phone control bar is drawn like the level's ground (lip colour on top of stone blocks).
-  paintControlBar(index) {
-    const t = document.getElementById('touch');
-    const tile = THEMES[index] && THEMES[index].tile;
-    if (!t || !tile) return;
-    t.style.setProperty('--p-top', tile.top);
-    t.style.setProperty('--p-topd', tile.topDark);
-    t.style.setProperty('--p-face', tile.face);
-    t.style.setProperty('--p-faced', tile.faceDark);
-    t.style.setProperty('--p-mortar', tile.mortar);
+    if (on && t) t.style.setProperty('--bh', this.touchButtonSize() + 'px');
+    return on;
   }
 
   resize() {
-    const reserved = this.layoutControls();
-    this.barOn = document.body.classList.contains('touch-layout');
-    const vw = Math.max(1, window.innerWidth - reserved.x), vh = Math.max(1, window.innerHeight - reserved.y);
+    this.barOn = this.layoutControls();
+    const vw = Math.max(1, window.innerWidth), vh = Math.max(1, window.innerHeight);
     // The view is always 720 logical units tall. Its width follows the screen shape between
     // 4:3 and ~20:9 (wider still above the phone control bar), so the screen is filled without black bars.
     // Shapes outside that range get thin bars on the sides (very wide) or top and bottom (tall).
     const aspect = vw / vh;
-    const maxW = this.barOn ? VIEW_BAR_MAX_W : VIEW_MAX_W;
+    const maxW = VIEW_MAX_W;
     const logicalW = Math.round(Math.min(maxW, Math.max(VIEW_MIN_W, VIEW_H * aspect)) / 2) * 2;
     let h = vh, w = vh * logicalW / VIEW_H;
     if (w > vw) { w = vw; h = vw * VIEW_H / logicalW; }
@@ -311,8 +275,7 @@ export class Game {
     this.revived = false;
     this.doubled = false;
     this.lastResult = null;
-    // Size the game for play (with the phone control bar) before the level's art is built.
-    this.paintControlBar(index);
+    // Lay out the phone controls for play before the level's art is built.
     this.level = null;
     this.state = 'starting';
     this.resize();
@@ -504,7 +467,7 @@ export class Game {
     const k = { normal: 1, large: 1.15, xl: 1.3 }[this.save.settings.touchSize] || 1;
     const t = document.getElementById('touch');
     if (t) t.style.setProperty('--ts', String(k));
-    if (this.barOn) this.resize(); // the control space grows or shrinks with the buttons
+    if (this.barOn) this.layoutControls(); // resize the buttons
   }
 
   buy(key) {

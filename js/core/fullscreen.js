@@ -28,6 +28,13 @@ function standalone() {
     window.navigator.standalone === true;
 }
 
+// Already filling the whole screen (a home-screen app opened in fullscreen mode, or the
+// browser's own fullscreen). A home-screen app that still shows the phone's status bar
+// (standalone) is not, so it keeps the button.
+function alreadyFull() {
+  return !!(window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches) && !element();
+}
+
 function isIOS() {
   const ua = navigator.userAgent || '';
   return /iPhone|iPod/.test(ua) || (/iPad/.test(ua) && !root.requestFullscreen && !root.webkitRequestFullscreen);
@@ -35,7 +42,7 @@ function isIOS() {
 
 export const Fullscreen = {
   // Show our own button only on our own page, when the browser supports it.
-  get available() { return !embedded() && !standalone() && apiAvailable(); },
+  get available() { return !embedded() && !alreadyFull() && apiAvailable(); },
   // iPhone Safari has no page fullscreen: suggest Add to Home Screen instead.
   get showIosTip() { return !embedded() && !standalone() && !apiAvailable() && isIOS(); },
   get active() { return !!element(); },

@@ -97,6 +97,8 @@ export class Input {
 
   _bindTouch() {
     if (!this.touchRoot) return;
+    // No long-press menu or callout on the buttons.
+    this.touchRoot.addEventListener('contextmenu', (e) => e.preventDefault());
     for (const el of this.touchRoot.querySelectorAll('[data-btn]')) {
       const name = el.dataset.btn;
       const set = (v) => {

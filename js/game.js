@@ -86,31 +86,50 @@ export class Game {
   }
 
   // ---------------- canvas sizing ----------------
-  // Phones and tablets: while a level is on screen, the controls get their own bar under the
-  // game (see #touch in style.css), and the game is sized to fit above it.
+  // Phones and tablets: while a level is on screen, the controls get their own space outside the
+  // game (see #touch in style.css), so they never cover the hero.
+  // - Side layout (most phones held sideways): the game keeps the full screen height, the arrows
+  //   sit in a panel on the left and FIRE above JUMP in a panel on the right.
+  // - Bar layout (tablets and 16:9 phones, where the sides are too narrow): a bar under the game.
   wantsControlBar() {
     return !!(this.input && this.input.isTouch) && window.innerHeight <= window.innerWidth &&
       ['starting', 'playing', 'paused', 'complete', 'gameover'].includes(this.state);
   }
 
-  // Bar height in CSS pixels. Must match --bh and --bar in style.css.
-  controlBarHeight() {
-    const tu = window.innerHeight / VIEW_H;
+  // Button size and the space the controls take, in CSS pixels (safe areas not included).
+  controlLayout() {
+    const W = window.innerWidth, H = window.innerHeight;
+    const tu = H / VIEW_H;
     const ts = { normal: 1, large: 1.15, xl: 1.3 }[this.save.settings.touchSize] || 1;
-    const bh = Math.min(110, Math.max(58, 140 * tu)) * ts;
-    return Math.round(bh + 12);
+    const want = Math.min(110, Math.max(58, 140 * tu)) * ts;
+    // Side panels: left holds two arrows side by side (2b + 36), right holds FIRE over JUMP (b + 24).
+    // The game between them stays at least 1.45:1, so it never gets too narrow.
+    const room = W - 1.45 * H - 60;
+    const side = Math.floor(Math.min(want, room / 3));
+    if (side >= 56) return { mode: 'side', b: side, left: 2 * side + 36, right: side + 24, bottom: 0 };
+    const b = Math.round(want);
+    return { mode: 'bar', b, left: 0, right: 0, bottom: b + 12 };
   }
 
   layoutControls() {
     const body = document.body;
     const on = this.wantsControlBar();
+    const L = on ? this.controlLayout() : null;
     body.classList.toggle('touch-layout', on);
+    body.classList.toggle('touch-side', !!L && L.mode === 'side');
+    body.classList.toggle('touch-bar', !!L && L.mode === 'bar');
     const t = document.getElementById('touch');
-    if (t) t.style.setProperty('--tu', (window.innerHeight / VIEW_H).toString());
-    if (!on) { body.style.removeProperty('--bar-space'); return 0; }
-    body.style.setProperty('--bar-space', this.controlBarHeight() + 'px');
-    // The space the bar takes, including the phone's home-bar inset.
-    return parseFloat(getComputedStyle(body).paddingBottom) || 0;
+    if (!L) { body.style.removeProperty('--bar-space'); return { x: 0, y: 0 }; }
+    if (t) t.style.setProperty('--bh', L.b + 'px');
+    body.style.setProperty('--bar-space', L.bottom + 'px');
+    body.style.setProperty('--side-l', L.left + 'px');
+    body.style.setProperty('--side-r', L.right + 'px');
+    // The space the controls take, including the phone's safe-area insets.
+    const cs = getComputedStyle(body);
+    return {
+      x: (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0),
+      y: parseFloat(cs.paddingBottom) || 0,
+    };
   }
 
   // The phone control bar is drawn like the level's ground (lip colour on top of stone blocks).
@@ -127,8 +146,8 @@ export class Game {
 
   resize() {
     const reserved = this.layoutControls();
-    this.barOn = reserved > 0;
-    const vw = Math.max(1, window.innerWidth), vh = Math.max(1, window.innerHeight - reserved);
+    this.barOn = document.body.classList.contains('touch-layout');
+    const vw = Math.max(1, window.innerWidth - reserved.x), vh = Math.max(1, window.innerHeight - reserved.y);
     // The view is always 720 logical units tall. Its width follows the screen shape between
     // 4:3 and ~20:9 (wider still above the phone control bar), so the screen is filled without black bars.
     // Shapes outside that range get thin bars on the sides (very wide) or top and bottom (tall).
@@ -485,7 +504,7 @@ export class Game {
     const k = { normal: 1, large: 1.15, xl: 1.3 }[this.save.settings.touchSize] || 1;
     const t = document.getElementById('touch');
     if (t) t.style.setProperty('--ts', String(k));
-    if (this.barOn) this.resize(); // the bar grows or shrinks with the buttons
+    if (this.barOn) this.resize(); // the control space grows or shrinks with the buttons
   }
 
   buy(key) {

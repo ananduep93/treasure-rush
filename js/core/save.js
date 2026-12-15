@@ -8,7 +8,7 @@ function defaults() {
     coins: 0,
     levels: {}, // index -> { best, stars, secrets: [], relic, gems }
     upgrades: { hearts: 0, power: 0, rate: 0 },
-    settings: { music: 0.55, sfx: 0.8, quality: 'auto', shake: true, autofire: true, touchSize: 'normal' },
+    settings: { music: 0.55, sfx: 0.8, quality: 'auto', shake: true, autofire: true, touchSize: 'xl', controlsV: 2 },
   };
 }
 
@@ -25,11 +25,15 @@ export function loadSave() {
   const d = defaults();
   if (!data || typeof data !== 'object') return d;
   // merge to tolerate older or partial saves
+  const settings = { ...d.settings, ...(data.settings || {}) };
+  // Dec 2026: phone buttons default to Extra large. Saves from before get it once; a later
+  // choice in Settings sticks.
+  if (settings.controlsV !== 2) { settings.touchSize = 'xl'; settings.controlsV = 2; }
   return {
     ...d,
     ...data,
     upgrades: { ...d.upgrades, ...(data.upgrades || {}) },
-    settings: { ...d.settings, ...(data.settings || {}) },
+    settings,
     levels: data.levels && typeof data.levels === 'object' ? data.levels : {},
     unlocked: Math.max(1, Math.min(8, data.unlocked | 0 || 1)),
     coins: Math.max(0, data.coins | 0),

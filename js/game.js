@@ -86,8 +86,37 @@ export class Game {
   }
 
   // ---------------- canvas sizing ----------------
+  // Phones and tablets: while a level is on screen, the controls get their own bar under the
+  // game (see #touch in style.css), and the game is sized to fit above it.
+  wantsControlBar() {
+    return !!(this.input && this.input.isTouch) && window.innerHeight <= window.innerWidth &&
+      ['starting', 'playing', 'paused', 'complete', 'gameover'].includes(this.state);
+  }
+
+  // Bar height in CSS pixels. Must match --bh and --bar in style.css.
+  controlBarHeight() {
+    const tu = window.innerHeight / VIEW_H;
+    const ts = { normal: 1, large: 1.15, xl: 1.3 }[this.save.settings.touchSize] || 1;
+    const bh = Math.min(132, Math.max(72, 160 * tu)) * ts;
+    return Math.round(bh + 16);
+  }
+
+  layoutControls() {
+    const body = document.body;
+    const on = this.wantsControlBar();
+    body.classList.toggle('touch-layout', on);
+    const t = document.getElementById('touch');
+    if (t) t.style.setProperty('--tu', (window.innerHeight / VIEW_H).toString());
+    if (!on) { body.style.removeProperty('--bar-space'); return 0; }
+    body.style.setProperty('--bar-space', this.controlBarHeight() + 'px');
+    // The space the bar takes, including the phone's home-bar inset.
+    return parseFloat(getComputedStyle(body).paddingBottom) || 0;
+  }
+
   resize() {
-    const vw = Math.max(1, window.innerWidth), vh = Math.max(1, window.innerHeight);
+    const reserved = this.layoutControls();
+    this.barOn = reserved > 0;
+    const vw = Math.max(1, window.innerWidth), vh = Math.max(1, window.innerHeight - reserved);
     // The view is always 720 logical units tall. Its width follows the screen shape between
     // 4:3 and ~20:9, so phones, tablets and laptop windows are filled without black bars.
     // Shapes outside that range get thin bars on the sides (very wide) or top and bottom (tall).
@@ -112,13 +141,15 @@ export class Game {
       this.menuBg.build(this.scale);
       if (this.level) this.level.setScale(this.scale);
     }
-    document.body.classList.toggle('portrait', vh > vw);
+    const upright = window.innerHeight > window.innerWidth;
+    document.body.classList.toggle('portrait', upright);
     // The rotate prompt covers the game on phones held upright, so pause instead of playing blind.
-    if (vh > vw && this.input && this.input.isTouch) this.autoPause();
+    if (upright && this.input && this.input.isTouch) this.autoPause();
   }
 
   // ---------------- main loop ----------------
   frame(t) {
+    if (this.wantsControlBar() !== !!this.barOn) this.resize();
     let dt = (t - this.last) / 1000;
     this.last = t;
     if (!(dt > 0)) dt = 0;
@@ -246,6 +277,10 @@ export class Game {
     this.revived = false;
     this.doubled = false;
     this.lastResult = null;
+    // Size the game for play (with the phone control bar) before the level's art is built.
+    this.level = null;
+    this.state = 'starting';
+    this.resize();
     this.level = new Level(index, this.save.upgrades, this.levelEvents(), this.quality());
     this.level.shakeEnabled = this.save.settings.shake;
     this.level.setScale(this.scale);
@@ -434,6 +469,7 @@ export class Game {
     const k = { normal: 1, large: 1.15, xl: 1.3 }[this.save.settings.touchSize] || 1;
     const t = document.getElementById('touch');
     if (t) t.style.setProperty('--ts', String(k));
+    if (this.barOn) this.resize(); // the bar grows or shrinks with the buttons
   }
 
   buy(key) {

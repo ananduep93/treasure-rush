@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Treasure Rush: phone size preview</title>
+  <style>
+    body { margin: 0; background: #222; color: #eee; font: 14px system-ui, sans-serif; }
+    header { padding: 8px 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    button { font: inherit; padding: 4px 10px; }
+    iframe { display: block; margin: 8px 12px; border: 2px solid #888; background: #000; }
+  </style>
+</head>
+<body>
+  <!-- Desktop testing aid: shows the game at real phone screen sizes (CSS pixels) with the touch
+       layout forced on (?touch=1). Not part of the Poki build. -->
+  <header id="sizes"></header>
+  <iframe id="phone" title="Treasure Rush at a phone size"></iframe>
+  <script>
+    const SIZES = [
+      ['Android 20:9 (e.g. 2392x1080)', 911, 411],
+      ['iPhone 15 landscape', 852, 393],
+      ['iPhone SE landscape', 667, 375],
+      ['Android with browser bars', 800, 330],
+      ['Tablet 4:3', 1024, 768],
+      ['Phone portrait', 411, 911],
+    ];
+    const frame = document.getElementById('phone');
+    const bar = document.getElementById('sizes');
+    function show(w, h) {
+      frame.style.width = w + 'px';
+      frame.style.height = h + 'px';
+      if (!frame.src) frame.src = '../index.html?touch=1';
+    }
+    for (const [name, w, h] of SIZES) {
+      const b = document.createElement('button');
+      b.textContent = `${name} ${w}x${h}`;
+      b.onclick = () => show(w, h);
+      bar.appendChild(b);
+    }
+    show(SIZES[0][1], SIZES[0][2]);
+  </script>
+</body>
+</html>

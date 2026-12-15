@@ -18,14 +18,15 @@ Then open http://localhost:8080. The game must be served over http(s) because ES
 
 | Action | PC | Mobile / tablet (landscape) |
 | --- | --- | --- |
-| Move | A / D or Left / Right arrows | Left and right buttons |
-| Jump | Space (also W or Up) | Jump button |
-| Aim | Mouse | Aim joystick |
-| Shoot | Left click (also J, K, F or Enter) | Shoot button, or push the aim stick past halfway (auto-fire, can be turned off in Settings) |
+| Move | A / D or Left / Right arrows | Left and right buttons on the control bar |
+| Jump | Space (also W or Up) | Jump button on the control bar |
+| Aim | Mouse | Automatic (Fire aims at the nearest raider) |
+| Shoot | Left click (also J, K, F or Enter) | Fire button |
 | Pause | Esc (or P) | Pause button, top right |
 
+- On phones and tablets the buttons sit on their own bar under the game, so they never cover the play area. Settings > Button size makes them bigger.
 - Hold Jump to jump higher.
-- When you aren't aiming with the mouse or stick, the blaster gently aims at the nearest raider in view.
+- When you aren't aiming with the mouse, the blaster gently aims at the nearest raider in view.
 - The blaster runs on energy. If you fire nonstop it overheats for about a second.
 
 ## What's in the game

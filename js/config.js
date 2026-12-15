@@ -5,6 +5,9 @@ export let VIEW_W = 1280;
 export const VIEW_H = 720;
 export const VIEW_MIN_W = 960; // 4:3
 export const VIEW_MAX_W = 1600; // ~20:9
+// With the phone control bar on, the space above it is much wider than 20:9, so the view may
+// widen further (showing more of the level) instead of leaving empty bars at the sides.
+export const VIEW_BAR_MAX_W = 2560;
 export function setViewWidth(w) { VIEW_W = w; }
 export const TILE = 48;
 

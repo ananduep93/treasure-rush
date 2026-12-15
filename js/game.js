@@ -1,5 +1,5 @@
 // Game shell: canvas sizing, main loop, state machine, Poki flow, saving.
-import { VIEW_W, VIEW_H, VIEW_MIN_W, VIEW_MAX_W, setViewWidth, LEVEL_COUNT, UPGRADES } from './config.js';
+import { VIEW_W, VIEW_H, VIEW_MIN_W, VIEW_MAX_W, VIEW_BAR_MAX_W, setViewWidth, LEVEL_COUNT, UPGRADES } from './config.js';
 import { Input } from './core/input.js';
 import { audio } from './core/audio.js';
 import { Poki } from './core/poki.js';
@@ -130,10 +130,11 @@ export class Game {
     this.barOn = reserved > 0;
     const vw = Math.max(1, window.innerWidth), vh = Math.max(1, window.innerHeight - reserved);
     // The view is always 720 logical units tall. Its width follows the screen shape between
-    // 4:3 and ~20:9, so phones, tablets and laptop windows are filled without black bars.
+    // 4:3 and ~20:9 (wider still above the phone control bar), so the screen is filled without black bars.
     // Shapes outside that range get thin bars on the sides (very wide) or top and bottom (tall).
     const aspect = vw / vh;
-    const logicalW = Math.round(Math.min(VIEW_MAX_W, Math.max(VIEW_MIN_W, VIEW_H * aspect)) / 2) * 2;
+    const maxW = this.barOn ? VIEW_BAR_MAX_W : VIEW_MAX_W;
+    const logicalW = Math.round(Math.min(maxW, Math.max(VIEW_MIN_W, VIEW_H * aspect)) / 2) * 2;
     let h = vh, w = vh * logicalW / VIEW_H;
     if (w > vw) { w = vw; h = vw * VIEW_H / logicalW; }
     w = Math.floor(w); h = Math.floor(h);

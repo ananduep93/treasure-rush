@@ -2,7 +2,7 @@
 // Run: node tools/smoke.mjs   (exit code 1 on any exception or drawing problem)
 import { problems, makeCanvasEl } from './shim.mjs';
 import { Level } from '../js/world/level.js';
-import { LEVEL_COUNT, TILE, setViewWidth, VIEW_MIN_W, VIEW_MAX_W } from '../js/config.js';
+import { LEVEL_COUNT, TILE, setViewWidth, VIEW_MIN_W, VIEW_MAX_W, VIEW_BAR_MAX_W } from '../js/config.js';
 
 const DT = 1 / 120;
 const ctx = makeCanvasEl().getContext('2d');
@@ -21,8 +21,8 @@ for (let i = 0; i < LEVEL_COUNT; i++) {
   const events = { hud() {}, toast: (m) => ev.toasts.push(m), complete: (r) => { ev.completes++; ev.result = r; }, gameover: () => { ev.overs++; } };
   let level;
   try {
-    // Cycle through narrow (4:3), standard (16:9) and wide (~20:9) views to cover every screen shape.
-    setViewWidth([VIEW_MIN_W, 1280, VIEW_MAX_W][i % 3]);
+    // Cycle through narrow (4:3), standard (16:9), wide (~20:9) and phone-with-control-bar views.
+    setViewWidth([VIEW_MIN_W, 1280, VIEW_MAX_W, VIEW_BAR_MAX_W][i % 4]);
     level = new Level(i, { hearts: 3, power: 3, rate: 3 }, events, i % 2 ? 'low' : 'high');
     level.setScale(i % 3 === 0 ? 1.5 : 1);
   } catch (e) {

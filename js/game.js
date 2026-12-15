@@ -97,8 +97,8 @@ export class Game {
   controlBarHeight() {
     const tu = window.innerHeight / VIEW_H;
     const ts = { normal: 1, large: 1.15, xl: 1.3 }[this.save.settings.touchSize] || 1;
-    const bh = Math.min(132, Math.max(72, 160 * tu)) * ts;
-    return Math.round(bh + 16);
+    const bh = Math.min(88, Math.max(50, 108 * tu)) * ts;
+    return Math.round(bh + 12);
   }
 
   layoutControls() {
@@ -111,6 +111,18 @@ export class Game {
     body.style.setProperty('--bar-space', this.controlBarHeight() + 'px');
     // The space the bar takes, including the phone's home-bar inset.
     return parseFloat(getComputedStyle(body).paddingBottom) || 0;
+  }
+
+  // The phone control bar is drawn like the level's ground (lip colour on top of stone blocks).
+  paintControlBar(index) {
+    const t = document.getElementById('touch');
+    const tile = THEMES[index] && THEMES[index].tile;
+    if (!t || !tile) return;
+    t.style.setProperty('--p-top', tile.top);
+    t.style.setProperty('--p-topd', tile.topDark);
+    t.style.setProperty('--p-face', tile.face);
+    t.style.setProperty('--p-faced', tile.faceDark);
+    t.style.setProperty('--p-mortar', tile.mortar);
   }
 
   resize() {
@@ -280,6 +292,7 @@ export class Game {
     this.doubled = false;
     this.lastResult = null;
     // Size the game for play (with the phone control bar) before the level's art is built.
+    this.paintControlBar(index);
     this.level = null;
     this.state = 'starting';
     this.resize();

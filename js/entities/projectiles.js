@@ -3,7 +3,8 @@ import { drawGlow } from '../core/canvas.js';
 import { audio } from '../core/audio.js';
 
 export class Bolt {
-  constructor(x, y, angle, speed, owner, damage) {
+  // kind: undefined for ordinary shots, or a boss bullet: 'shell', 'needle' or 'wave'.
+  constructor(x, y, angle, speed, owner, damage, kind) {
     this.x = x;
     this.y = y;
     this.vx = Math.cos(angle) * speed;
@@ -14,14 +15,33 @@ export class Bolt {
     this.r = owner === 'player' ? 6 : 7;
     this.dead = false;
     this.angle = angle;
+    this.kind = kind || null;
+    this.t = 0;
+    if (kind === 'shell') { this.r = 15; this.life = 3.6; }
+    else if (kind === 'needle') { this.r = 5; }
+    else if (kind === 'wave') { this.r = 9; this.life = 3.2; }
+    // the line a weaving bullet follows; it sways sideways from it
+    this.baseX = x; this.baseY = y;
+    this.waveOff = 0;
   }
 
   update(dt, level) {
     const steps = 3;
     const sdt = dt / steps;
     for (let i = 0; i < steps && !this.dead; i++) {
-      this.x += this.vx * sdt;
-      this.y += this.vy * sdt;
+      this.t += sdt;
+      if (this.kind === 'wave') {
+        // travel along the aim line, swaying up to 26px to either side of it
+        this.baseX += this.vx * sdt;
+        this.baseY += this.vy * sdt;
+        const sp = Math.hypot(this.vx, this.vy) || 1;
+        const off = Math.sin(this.t * 7) * 26;
+        this.x = this.baseX - (this.vy / sp) * off;
+        this.y = this.baseY + (this.vx / sp) * off;
+      } else {
+        this.x += this.vx * sdt;
+        this.y += this.vy * sdt;
+      }
       if (level.map.isSolid(Math.floor(this.x / 48), Math.floor(this.y / 48))) {
         this.die(level, true);
         return;
@@ -67,6 +87,35 @@ export class Bolt {
       ctx.lineTo(x - this.vx * 0.03, y - this.vy * 0.03);
       ctx.stroke();
       ctx.globalAlpha = 1;
+    } else if (this.kind === 'shell') {
+      // big slow orb with a dark core
+      const pulse = 1 + Math.sin(this.t * 14) * 0.08;
+      drawGlow(ctx, x, y, 46, 'rgba(255,60,40,0.9)', 0.85);
+      ctx.fillStyle = '#ff5a3a';
+      ctx.beginPath(); ctx.arc(x, y, 14 * pulse, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#3a0d08';
+      ctx.beginPath(); ctx.arc(x, y, 7 * pulse, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#ffd6a0';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(x, y, 14 * pulse, 0, TAU); ctx.stroke();
+    } else if (this.kind === 'needle') {
+      // thin fast dart with a long streak
+      drawGlow(ctx, x, y, 20, 'rgba(200,90,255,0.9)', 0.8);
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(190,90,255,0.7)';
+      ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - this.vx * 0.05, y - this.vy * 0.05); ctx.stroke();
+      ctx.strokeStyle = '#f6e6ff';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(x + this.vx * 0.008, y + this.vy * 0.008); ctx.lineTo(x - this.vx * 0.03, y - this.vy * 0.03); ctx.stroke();
+    } else if (this.kind === 'wave') {
+      // glowing green orb with a fading tail
+      drawGlow(ctx, x, y, 34, 'rgba(90,255,140,0.9)', 0.85);
+      ctx.fillStyle = '#d8ffe2';
+      ctx.beginPath(); ctx.arc(x, y, 8, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#4fe07a';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(x, y, 10, 0, TAU); ctx.stroke();
     } else {
       drawGlow(ctx, x, y, 24, 'rgba(255,120,40,0.9)', 0.9);
       ctx.fillStyle = '#fff2c0';

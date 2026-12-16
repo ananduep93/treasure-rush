@@ -227,7 +227,7 @@ export class UI {
       const stars = info.stars || 0;
       let st = '';
       for (let k = 0; k < 3; k++) st += `<span class="star ${k < stars ? 'on' : ''}">${STAR}</span>`;
-      cards += `<button class="level-card theme-${t.id} ${locked ? 'locked' : ''}" data-action="start" data-level="${i}" ${locked ? 'disabled aria-label="Locked"' : ''}>
+      cards += `<button class="level-card theme-${t.card || t.id} ${locked ? 'locked' : ''}" data-action="start" data-level="${i}" ${locked ? 'disabled aria-label="Locked"' : ''}>
         <span class="lc-num">${i + 1}</span>
         <span class="lc-name">${esc(t.name)}</span>
         ${locked ? `<span class="lc-lock">${LOCK}</span>` : `<span class="lc-stars">${st}</span>
@@ -343,15 +343,20 @@ export class UI {
   }
 
   gameover(level, canRevive) {
+    const cp = !!level.checkpointReached;
     this.show('gameover', `
       <div class="panel dialog">
         <h2 class="bad">Defeated!</h2>
         <p class="muted">The raiders got you in ${esc(level.theme.name)}.</p>
-        <div class="menu-row">
-          <button class="btn" data-action="map">Map</button>
-          <button class="btn btn-primary btn-continue" data-action="restart" data-focus>Try again</button>
+        <p class="go-note">${cp ? 'Your coins and treasure are safe. Carry on from your last checkpoint with full hearts.' : 'No checkpoint yet: you will start this level again with full hearts.'}</p>
+        <div class="menu-col">
+          <button class="btn btn-primary btn-continue" data-action="checkpoint" data-focus>${cp ? 'Continue from checkpoint' : 'Try again'}</button>
+          <div class="menu-row">
+            <button class="btn" data-action="map">Map</button>
+            ${cp ? '<button class="btn" data-action="restart">Restart level</button>' : ''}
+          </div>
         </div>
-        ${canRevive ? `<button class="btn btn-reward" data-action="revive">${AD} Revive here</button>` : ''}
+        ${canRevive ? `<button class="btn btn-reward" data-action="revive">${AD} Revive right here</button>` : ''}
       </div>`);
   }
 
@@ -361,7 +366,7 @@ export class UI {
       <div class="panel dialog reward">
         <div class="chest-glow"></div>
         <h2>All treasures claimed!</h2>
-        <p>You conquered all eight lands.</p>
+        <p>You conquered all ${LEVEL_COUNT} lands.</p>
         <p class="relic-line got"><span class="relic-icon"></span>${relics} / ${LEVEL_COUNT} hidden relics found</p>
         ${relics < LEVEL_COUNT ? '<p class="muted">Replay levels to uncover the remaining relics.</p>' : '<p class="new-best">You are a true treasure hunter!</p>'}
         <div class="menu-row"><button class="btn btn-primary" data-action="map" data-focus>Level map</button></div>

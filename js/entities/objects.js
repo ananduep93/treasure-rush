@@ -191,6 +191,7 @@ export class Checkpoint {
     if (!this.active && !p.dead && touches(p, this.x - 26, this.y - 110, 52, 110)) {
       this.active = true;
       p.checkpoint = { x: this.x, y: this.y };
+      level.checkpointReached = true;
       for (const c of level.objects) if (c instanceof Checkpoint && c !== this && c.x < this.x) c.active = true;
       audio.play('checkpoint');
       level.particles.ring(this.x, this.y - 70, '#7dffb0', 80, 0.5);

@@ -56,4 +56,4 @@ export const SCORE = {
   chest: 2000,
 };
 
-export const LEVEL_COUNT = 8;
+export const LEVEL_COUNT = 20;

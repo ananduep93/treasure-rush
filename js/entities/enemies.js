@@ -15,6 +15,17 @@ export const ENEMY_TYPES = {
   elite: { hp: 15, speed: 62, range: 680, fireDelay: 2.2, burst: 3, gun: 'heavy', coins: 10, color: '#2d3038', size: 1.3, elite: true, melee: true },
 };
 
+// Boss volleys: always a single line of bullets, but a different kind each time.
+//  shell  - one big, slow orb: easy to read, jump over it or step back.
+//  needle - three quick thin darts, one behind the other on the same line.
+//  wave   - two glowing orbs that weave gently up and down as they fly.
+export const BOSS_VOLLEYS = {
+  shell: { count: 1, gap: 0.2, speed: 0.62 },
+  needle: { count: 3, gap: 0.13, speed: 1.25 },
+  wave: { count: 2, gap: 0.42, speed: 0.85 },
+};
+const BOSS_ORDER = ['shell', 'needle', 'wave'];
+
 export class Enemy {
   constructor(type, x, y, opts, level) {
     const cfg = ENEMY_TYPES[type];
@@ -42,6 +53,9 @@ export class Enemy {
     this.telegraph = 0;
     this.burstLeft = 0;
     this.burstT = 0;
+    this.volley = null;
+    this.volleyN = Math.floor(Math.random() * 3);
+    this.volleyAim = 0;
     this.seeT = 0;
     this.canSee = false;
     this.alert = false;
@@ -130,13 +144,13 @@ export class Enemy {
   }
 
   // Shoot cycle with a telegraph (gun glows red before firing).
-  tryShoot(dt, level, spread = false) {
+  tryShoot(dt, level) {
     if (this.burstLeft > 0) {
       this.burstT -= dt;
       if (this.burstT <= 0) {
-        this.fire(level, spread);
+        this.fire(level);
         this.burstLeft--;
-        this.burstT = 0.2;
+        this.burstT = this.volley ? BOSS_VOLLEYS[this.volley].gap : 0.2;
       }
       return;
     }
@@ -144,25 +158,36 @@ export class Enemy {
     if (this.shootT <= 0.4 && this.shootT > 0) this.telegraph = 1 - this.shootT / 0.4;
     else this.telegraph = 0;
     if (this.shootT <= 0) {
-      this.burstLeft = this.cfg.burst;
+      if (this.cfg.elite) {
+        // Boss: every volley flies along one line, locked when it starts, and the bullet
+        // type changes from volley to volley so each one asks for a different dodge.
+        this.volley = BOSS_ORDER[this.volleyN++ % BOSS_ORDER.length];
+        this.volleyAim = this.aim;
+        this.burstLeft = BOSS_VOLLEYS[this.volley].count;
+      } else {
+        this.burstLeft = this.cfg.burst;
+      }
       this.burstT = 0;
       this.shootT = this.fireDelay * (0.85 + Math.random() * 0.3);
       this.telegraph = 0;
     }
   }
 
-  fire(level, spread) {
-    const m = muzzleOffset(this.style, this.aim, this.facing);
+  fire(level) {
+    const boss = !!this.volley;
+    const aim = boss ? this.volleyAim : this.aim;
+    const m = muzzleOffset(this.style, aim, this.facing);
     const mx = this.feetX + m.x, my = this.feetY + m.y;
     if (!level.map.lineOfSight(this.cx, this.y + 16, mx, my)) return;
-    const inacc = (Math.random() - 0.5) * 0.06;
-    if (spread) {
-      for (const a of [-0.16, 0, 0.16]) level.spawnEnemyBullet(mx, my, this.aim + a + inacc, this.bulletSpeed);
+    if (boss) {
+      const v = BOSS_VOLLEYS[this.volley];
+      level.spawnEnemyBullet(mx, my, aim, this.bulletSpeed * v.speed, this.volley);
     } else {
-      level.spawnEnemyBullet(mx, my, this.aim + inacc, this.bulletSpeed);
+      const inacc = (Math.random() - 0.5) * 0.06;
+      level.spawnEnemyBullet(mx, my, aim + inacc, this.bulletSpeed);
     }
     audio.play('enemyShoot');
-    level.particles.burst(mx, my, 4, { speed: 200, dir: this.aim, spread: 0.7, color: '#ffcf70', life: 0.15, size: 3, type: 'spark' });
+    level.particles.burst(mx, my, 4, { speed: 200, dir: aim, spread: 0.7, color: '#ffcf70', life: 0.15, size: 3, type: 'spark' });
   }
 
   updateGuard(dt, level, dx) {
@@ -273,7 +298,7 @@ export class Enemy {
     const ahead = this.groundAhead(level, want || this.facing);
     if (want && ahead.ok) this.vx = approach(this.vx, want * this.cfg.speed, 500 * dt);
     else this.vx = approach(this.vx, 0, 800 * dt);
-    if (this.canSee) this.tryShoot(dt, level, true);
+    if (this.canSee) this.tryShoot(dt, level);
     else this.telegraph = 0;
   }
 

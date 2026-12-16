@@ -1,6 +1,6 @@
 # Treasure Rush
 
-An original HTML5 2.5D side-scrolling action platformer. You play a treasure hunter with a spark blaster. You fight through eight lands, hunt for hidden relics and secret areas, and claim each level's glowing treasure chest.
+An original HTML5 2.5D side-scrolling action platformer. You play a treasure hunter with a spark blaster. You fight through twenty levels across eight lands, hunt for hidden relics and secret areas, and claim each level's glowing treasure chest.
 
 The game is built with plain HTML5, CSS3 and vanilla JavaScript (ES modules) on a Canvas 2D renderer. There is no framework, no backend and no build step.
 
@@ -33,7 +33,7 @@ Then open http://localhost:8080. The game must be served over http(s) because ES
 
 ### Levels
 
-There are 8 hand-built levels. Each has its own art, hazards, music, weather, a secret area, a hidden relic and a final treasure chest.
+There are 20 hand-built levels. Each has its own art, hazards, music, weather, a secret area, a hidden relic and a final treasure chest.
 
 1. **Ancient Forest:** water pools, a tunnel hidden in the plateau.
 2. **Desert Ruins:** quicksand, crumbling stones, a stepped pyramid.
@@ -43,6 +43,20 @@ There are 8 hand-built levels. Each has its own art, hazards, music, weather, a 
 6. **Lost Temple:** lava, flame traps, moving saw blades.
 7. **Military Outpost:** searchlights, mines, explosive barrels, two elite commanders.
 8. **Forgotten Island:** cliffs, sea spray, the final gauntlet of elites.
+9. **Twilight Jungle:** the forest at night, fireflies, a hollow root mound.
+10. **Scorched Canyon:** lava below, crumbling stones, a red mesa tunnel.
+11. **Glacier Pass:** ice, icicles, an ice cave right through a boulder.
+12. **Steam Foundry:** lava vats, saws, flame jets, a loose floor panel.
+13. **Crystal Caverns:** darkness, crystal light, a chamber under the tunnel floor.
+14. **Sunken Temple:** flooded halls, flame jets, a drowned altar.
+15. **Storm Fortress:** rain, mines, cover troopers, a gate tower stash.
+16. **Coral Lagoon:** reef hopping over deep water, a grotto in the reef wall.
+17. **Haunted Hollow:** a dark forest with toxic pools, a crypt in the mound.
+18. **Volcano Forge:** lava, flame jets, saws, the great anvil.
+19. **Blizzard Peak:** a snowstorm climb, icicle halls, a buried hut.
+20. **Raider Stronghold:** the final fortress, with five elites.
+
+Levels 9 to 20 reuse the eight lands' tiles with new colours, music and layouts. Raiders get tougher each level, more slowly after level 8 so the last levels stay fair.
 
 ### Enemies
 
@@ -52,7 +66,7 @@ There are five types. Their health, fire rate and bullet speed rise level by lev
 - **Patrollers:** walk a beat.
 - **Rushers:** charge and leap at you.
 - **Cover troopers:** duck behind their shield and block shots from the front.
-- **Elites:** armored, fire spreads, and take less damage from the front.
+- **Elites:** armored, and take less damage from the front. They fire in one straight line at a time, rotating three kinds of shot: one big slow orb, a quick burst of three needles, or two weaving waves.
 
 Every enemy shows a health bar and flashes before firing, so you get a fair warning.
 
@@ -61,7 +75,8 @@ Every enemy shows a health bar and flashes before firing, so you get a fair warn
 - Coins, gems, hearts and one relic per level.
 - 1 to 3 stars per level: one for finishing, one for collecting 70% of the coins, and one for finding the relic.
 - Score adds a time bonus and a no-damage bonus.
-- Finishing a level unlocks the next one.
+- Finishing a level unlocks the next one. Saves from the 8-level version open level 9 if level 8 was finished.
+- Game over: **Continue from checkpoint** puts you back at the last checkpoint you touched with full hearts, keeping the coins, gems, relic and secrets you already collected. **Restart level** starts the level over.
 - The **Armory** spends coins on more hearts, more blaster damage and faster fire.
 - Progress (unlocked levels, stars, relics, best scores, coins, upgrades and settings) is saved in `localStorage` under `treasure-rush-save-v1`.
 
@@ -81,10 +96,10 @@ The official SDK is loaded from Poki's CDN in `index.html` (`https://game-cdn.po
 - `gameLoadingFinished()` is called once the main menu is ready.
 - `gameplayStart()` is called when a level begins or play resumes after pause or revive.
 - `gameplayStop()` is called on pause, level complete, game over, and when returning to menus.
-- `commercialBreak()` runs only between levels, when you start a level from the map or press Next or Retry. It is never shown during play. Restarting from the pause menu skips it.
+- `commercialBreak()` runs only between levels, or when you continue from a checkpoint after a game over, when you start a level from the map or press Next or Retry. It is never shown during play. Restarting from the pause menu skips it.
 - `rewardedBreak()` is always optional and only for bonus rewards:
   - Double the coins on the level-complete screen.
-  - Revive at the last checkpoint on the game-over screen (once per attempt).
+  - Revive right where you fell on the game-over screen (once per attempt).
   - +100 coins in the Armory.
 
   The reward is given only when the SDK reports success. Declining or failing an ad never blocks progress.

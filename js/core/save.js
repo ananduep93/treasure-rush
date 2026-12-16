@@ -1,4 +1,6 @@
 // Persistent progress in localStorage (falls back to memory if storage is blocked).
+import { LEVEL_COUNT } from '../config.js';
+
 const KEY = 'treasure-rush-save-v1';
 
 function defaults() {
@@ -29,13 +31,18 @@ export function loadSave() {
   // Dec 2026: phone buttons default to Extra large. Saves from before get it once; a later
   // choice in Settings sticks.
   if (settings.controlsV !== 2) { settings.touchSize = 'xl'; settings.controlsV = 2; }
+  const levels = data.levels && typeof data.levels === 'object' ? data.levels : {};
+  // The level after the furthest one finished is always open. This also opens level 9 for
+  // saves that finished level 8 back when the game had only eight levels.
+  let done = 0;
+  for (const k of Object.keys(levels)) if (levels[k] && /^\d+$/.test(k)) done = Math.max(done, (k | 0) + 2);
   return {
     ...d,
     ...data,
     upgrades: { ...d.upgrades, ...(data.upgrades || {}) },
     settings,
-    levels: data.levels && typeof data.levels === 'object' ? data.levels : {},
-    unlocked: Math.max(1, Math.min(8, data.unlocked | 0 || 1)),
+    levels,
+    unlocked: Math.max(1, Math.min(LEVEL_COUNT, Math.max(data.unlocked | 0 || 1, done))),
     coins: Math.max(0, data.coins | 0),
   };
 }

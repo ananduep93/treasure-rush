@@ -453,6 +453,7 @@ export class Game {
         break;
       case 'double': await this.doubleCoins(); break;
       case 'revive': await this.revive(); break;
+      case 'checkpoint': await this.continueFromCheckpoint(); break;
       case 'bonusCoins': await this.bonusCoins(); break;
     }
   }
@@ -514,21 +515,39 @@ export class Game {
     this.ui.complete(r, this.save, false, r.index === LEVEL_COUNT - 1);
   }
 
+  // Game over -> back to the last checkpoint with full hearts (free). Poki's flow for going
+  // back into play after a game over: commercialBreak first, gameplayStart on the next input.
+  async continueFromCheckpoint() {
+    if (this.state !== 'gameover' || !this.level || this.continuing) return;
+    this.continuing = true;
+    this.ui.hide();
+    await this.runAd(() => Poki.commercialBreak(() => this.adStarted()));
+    this.continuing = false;
+    if (this.state !== 'gameover' || !this.level) return;
+    this.backIntoPlay('checkpoint');
+  }
+
+  // Rewarded ad: revive on the spot instead of at the checkpoint (once per attempt).
   async revive() {
     if (this.revived || !this.level) return;
     const ok = await this.runAd(() => Poki.rewardedBreak(() => this.adStarted()));
     if (!ok) {
-      this.ui.gameover(this.level, false);
       this.revived = true;
+      this.ui.gameover(this.level, false);
       return;
     }
     this.revived = true;
-    this.level.revive();
+    this.backIntoPlay('here');
+  }
+
+  backIntoPlay(where) {
+    this.level.revive(where);
     this.ui.hide();
     this.ui.showHud(true);
     this.ui.resetHud();
     this.state = 'playing';
     this.acc = 0;
+    this.last = performance.now();
     this.input.clear();
     this.input.setEnabled(true);
     audio.playSong(THEMES[this.levelIndex].music);

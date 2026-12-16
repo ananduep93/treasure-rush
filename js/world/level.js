@@ -39,7 +39,7 @@ export class Level {
     this.theme = THEMES[index];
     this.events = events;
     this.quality = quality;
-    this.difficulty = index;
+    this.difficulty = this.def.diff ?? index;
     const b = buildLevel(index);
     this.map = new TileMap(b.w, b.h, b.grid);
     this.art = new TileArt(this.theme);
@@ -125,8 +125,8 @@ export class Level {
     this.bolts.push(new Bolt(x, y, aim, PLAYER.boltSpeed, 'player', dmg));
     this.stats.shots++;
   }
-  spawnEnemyBullet(x, y, a, speed) {
-    this.bolts.push(new Bolt(x, y, a, speed, 'enemy', 1));
+  spawnEnemyBullet(x, y, a, speed, kind) {
+    this.bolts.push(new Bolt(x, y, a, speed, 'enemy', 1, kind));
   }
 
   boltHits(bolt) {
@@ -206,19 +206,34 @@ export class Level {
     this.flash(0.35);
   }
 
-  revive() {
+  // Back into the fight after a game over, with full hearts.
+  // where = 'checkpoint': at the last checkpoint touched (the level start if none yet).
+  // where = 'here': at the last safe spot the hero stood on before falling (rewarded ad).
+  // Coins, gems, the relic, secrets and defeated raiders all stay as they were.
+  revive(where = 'checkpoint') {
     const p = this.player;
     p.dead = false;
     p.deathT = 0;
     p.hearts = p.maxHearts;
     p.energy = PLAYER.energyMax;
     p.overheat = 0;
-    const cp = p.checkpoint;
-    p.respawnAt(cp.x, cp.y);
+    const at = where === 'here' ? this.safe : p.checkpoint;
+    p.respawnAt(at.x, at.y);
     p.invuln = 2.5;
+    this.safe = { x: at.x, y: at.y };
+    this.safeT = 0.5;
     this.state = 'play';
-    // clear nearby enemy bullets so the revive is fair
+    this.endT = 0;
+    // clear enemy bullets so the restart is fair
     for (const b of this.bolts) if (b.owner === 'enemy') b.dead = true;
+    // raiders near the restart spot wait a moment before they open fire
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      e.burstLeft = 0;
+      e.telegraph = 0;
+      if (Math.abs(e.cx - at.x) < 900) e.shootT = Math.max(e.shootT, 1.2);
+    }
+    this.camera(1, true);
     this.events.hud();
   }
 

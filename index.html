@@ -17,6 +17,9 @@
   <link rel="stylesheet" href="css/style.css">
   <!-- Official Poki SDK. The game runs normally if this fails to load. -->
   <script src="https://game-cdn.poki.com/scripts/v2/poki-sdk.js" async></script>
+<script>/* TEST BRANCH ONLY: seed a save for browser checks */
+(function(){var q=new URLSearchParams(location.search).get('seed');if(!q)return;var lv={};for(var i=0;i<8;i++)lv[i]={best:1000,stars:2,secrets:[],relic:false,gems:0};
+var s={version:1,unlocked:q==='all'?20:8,coins:500,levels:lv,upgrades:{hearts:0,power:0,rate:0}};localStorage.setItem('treasure-rush-save-v1',JSON.stringify(s));})();</script>
 </head>
 <body>
   <div id="stage">

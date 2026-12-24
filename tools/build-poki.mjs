@@ -3,7 +3,7 @@
 //   npm run build:poki
 // What it does on top of a plain copy:
 //   - removes the home-screen manifest links (Poki's player handles fullscreen)
-//   - removes the local test switches (?devads=1 simulated ads, ?pokiDebug=1) from js/core/poki.js
+//   - removes test code: everything between "dev:start" and "dev:end" marks, and the ?touch=1 switch
 //   - checks that the only outside address the game loads is the Poki SDK
 import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname, relative, sep } from 'node:path';
@@ -23,13 +23,8 @@ function walk(p) {
 
 // Strip dev-only switches so the Poki build has no debug paths.
 function transform(rel, text) {
-  if (rel === 'js/core/poki.js') {
-    const before = text;
-    text = text.replace(/\/\/ \?devads=1[^\n]*\n/, '');
-    text = text.replace(/const DEV_ADS = [^;]+;/, 'const DEV_ADS = false; // dev ads removed in the Poki build');
-    text = text.replace(/\n\s*if \(\/\[\?&\]pokiDebug=1\/\.test\(location\.search\)\) safe\(\(\) => sdk\(\)\.setDebug\(true\)\);/, '');
-    if (text === before || /devads=1|pokiDebug=1/.test(text)) throw new Error('Could not strip dev switches from js/core/poki.js');
-  }
+  text = text.replace(/[ \t]*\/\* dev:start[^*]*\*\/[\s\S]*?\/\* dev:end \*\/[ \t]*\r?\n?/g, '');
+  if (rel === 'css/style.css') text = text.replace(/\n\.dev-ad \{[^}]*\}/, '');
   if (rel === 'js/core/input.js') {
     const before = text;
     text = text.replace(/\n\s*\/\/ \?touch=1[^\n]*\n\s*const forceTouch = [^;]+;/, '\n    const forceTouch = false;');
@@ -43,6 +38,8 @@ function transform(rel, text) {
     text = text.replace(/\n\s*<link rel="apple-touch-icon"[^>]*>/, '');
     if (text === before || /rel="manifest"|apple-touch-icon/.test(text)) throw new Error('Could not strip the manifest links from index.html');
   }
+  const left = text.match(/dev:start|dev:end|devads|devAd|DEV_ADS|dev-ad|pokiDebug|setDebug|__treasureRush|[?&]touch=1/);
+  if (left) throw new Error(`Test code left in the Poki build: "${left[0]}" in ${rel}`);
   return text;
 }
 

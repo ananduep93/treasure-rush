@@ -16,7 +16,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="css/style.css">
   <!-- Official Poki SDK. The game runs normally if this fails to load. -->
-  <script src="https://game-cdn.poki.com/scripts/v2/poki-sdk.js" async></script>
+  <script src="https://game-cdn.poki.com/scripts/v2/poki-sdk.js" id="poki-sdk" async onload="this.dataset.done = '1'" onerror="this.dataset.done = '1'"></script>
 </head>
 <body>
   <div id="stage">

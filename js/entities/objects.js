@@ -222,10 +222,12 @@ export class Checkpoint {
 }
 
 export class Sign {
-  constructor(x, y, text) {
-    this.x = x; this.y = y; this.text = text; this.show = 0;
+  // touchText replaces text on phones and tablets (for signs that name keys or the mouse).
+  constructor(x, y, text, touchText) {
+    this.x = x; this.y = y; this.text = text; this.touchText = touchText; this.show = 0;
   }
   update(dt, level) {
+    this.isTouch = !!level.isTouch;
     const p = level.player;
     const near = Math.abs(p.cx - this.x) < 120 && Math.abs(p.feetY - this.y) < 120;
     this.show = clamp(this.show + (near ? dt * 5 : -dt * 5), 0, 1);
@@ -242,7 +244,7 @@ export class Sign {
     if (this.show > 0.01) {
       ctx.globalAlpha = this.show;
       ctx.font = '700 17px "Trebuchet MS", sans-serif';
-      const lines = this.text.split('\n');
+      const lines = (this.isTouch && this.touchText ? this.touchText : this.text).split('\n');
       let w = 0;
       for (const l of lines) w = Math.max(w, ctx.measureText(l).width);
       const bh = lines.length * 22 + 16, bw = w + 28;

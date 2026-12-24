@@ -6,10 +6,10 @@ import { Builder } from './builder.js';
 function forest(b) {
   b.start(3, 12);
   b.ground(0, 26, 12);
-  b.sign(6, 'A / D to move\nSPACE to jump');
+  b.sign(6, 'A / D to move\nSPACE to jump', undefined, 'Arrows to move\nJUMP to jump');
   b.coins(9, 14, 10);
   b.ground(27, 42, 10);
-  b.sign(29, 'Aim with the mouse\nClick to fire your blaster', 10);
+  b.sign(29, 'Aim with the mouse\nClick to fire your blaster', 10, 'Tap FIRE to blast raiders\nYour blaster aims by itself');
   b.coins(31, 35, 8);
   b.enemy('guard', 39, 10, { facing: -1 });
   b.liquid(43, 46, 12);

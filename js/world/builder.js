@@ -75,7 +75,7 @@ export class Builder {
   heart(col, row) { return this.ent('heart', col, row); }
   relic(col, row, name) { return this.ent('relic', col, row, { name }); }
   checkpoint(col, row) { return this.ent('checkpoint', col, row ?? this.top(col)); }
-  sign(col, text, row) { return this.ent('sign', col, row ?? this.top(col), { text }); }
+  sign(col, text, row, touchText) { return this.ent('sign', col, row ?? this.top(col), { text, touchText }); }
   torch(col, row) { return this.ent('torch', col, row ?? this.top(col)); }
   chest(col, row) { return this.ent('chest', col, row ?? this.top(col)); }
   mine(col, row) { return this.ent('mine', col, row ?? this.top(col)); }

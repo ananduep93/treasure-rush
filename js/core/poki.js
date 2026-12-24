@@ -6,6 +6,34 @@ function safe(fn) {
   try { return fn(); } catch (e) { console.warn('[Poki]', e); return undefined; }
 }
 
+// Ad calls: give up if no ad has started after `ms`. Once an ad is on screen, wait for it to end,
+// however long it takes, so the game never carries on (or sends events) underneath it.
+function adWithTimeout(call, ms, fallback, onStart) {
+  return new Promise((resolve) => {
+    let t = 0, done = false;
+    const finish = (v) => { if (!done) { done = true; clearTimeout(t); resolve(v); } };
+    t = setTimeout(() => finish(fallback), ms);
+    const started = () => {
+      if (done) return;
+      clearTimeout(t);
+      if (onStart) onStart();
+    };
+    Promise.resolve(safe(() => call(started))).then(finish, () => finish(fallback));
+  });
+}
+
+// The SDK script loads on its own (async), often after the game's code. Wait for it to arrive,
+// fail (ad blocker, offline) or take too long.
+function sdkReady(ms) {
+  const tag = document.getElementById('poki-sdk');
+  if (sdk() || !tag || tag.dataset.done) return Promise.resolve(!!sdk());
+  const loaded = new Promise((resolve) => {
+    tag.addEventListener('load', () => resolve(!!sdk()));
+    tag.addEventListener('error', () => resolve(false));
+  });
+  return withTimeout(loaded, ms, false);
+}
+
 function withTimeout(promise, ms, fallback) {
   return new Promise((resolve) => {
     let done = false;
@@ -17,8 +45,10 @@ function withTimeout(promise, ms, fallback) {
   });
 }
 
+/* dev:start (everything between dev marks is left out of the Poki build) */
 // ?devads=1 simulates ads locally so ad flows can be tested without the SDK.
 const DEV_ADS = typeof location !== 'undefined' && /[?&]devads=1/.test(location.search);
+/* dev:end */
 
 export const Poki = {
   available: false,
@@ -27,16 +57,20 @@ export const Poki = {
   loadingDone: false,
 
   async init() {
-    if (!sdk()) {
+    if (!(await sdkReady(5000))) {
       console.info('[Poki] SDK not found - running without ads.');
       return false;
     }
     this.available = true;
-    const ok = await withTimeout(sdk().init().then(() => true), 5000, false);
+    const ok = await withTimeout(Promise.resolve(safe(() => sdk().init().then(() => true))), 5000, false);
     // init() rejects when an ad blocker is active; the SDK is still callable afterwards.
-    this.initialized = ok;
+    this.initialized = !!ok;
+    // Phones: move Poki's pill below our hearts and above the arrow buttons.
+    if (sdk().movePill) safe(() => sdk().movePill(30, 0));
+    /* dev:start */
     if (/[?&]pokiDebug=1/.test(location.search)) safe(() => sdk().setDebug(true));
-    return ok;
+    /* dev:end */
+    return this.initialized;
   },
 
   loadingFinished() {
@@ -60,26 +94,32 @@ export const Poki = {
   // Interstitial at natural breaks only. Resolves when the ad is finished (or skipped/unavailable).
   commercialBreak(onStart) {
     this.gameplayStop();
+    /* dev:start */
     if (DEV_ADS) return devAd(onStart, 1200).then(() => undefined);
+    /* dev:end */
     if (!sdk()) return Promise.resolve();
-    const p = safe(() => sdk().commercialBreak(() => onStart && onStart()));
-    return withTimeout(p, 60000, undefined);
+    return adWithTimeout((started) => sdk().commercialBreak(started), 60000, undefined, onStart);
   },
 
   // Opt-in rewarded ad. Resolves true only if the player should get the reward.
   rewardedBreak(onStart) {
     this.gameplayStop();
+    /* dev:start */
     if (DEV_ADS) return devAd(onStart, 1500).then(() => true);
+    /* dev:end */
     if (!sdk()) return Promise.resolve(false);
-    const p = safe(() => sdk().rewardedBreak({ size: 'medium', onStart: () => onStart && onStart() }));
-    return withTimeout(Promise.resolve(p).then((s) => !!s), 90000, false);
+    return adWithTimeout((started) => sdk().rewardedBreak(started), 90000, false, onStart).then((s) => s === true);
   },
 
   get adsPossible() {
-    return DEV_ADS || this.available;
+    /* dev:start */
+    if (DEV_ADS) return true;
+    /* dev:end */
+    return this.available;
   },
 };
 
+/* dev:start */
 function devAd(onStart, ms) {
   return new Promise((resolve) => {
     if (onStart) onStart();
@@ -90,3 +130,4 @@ function devAd(onStart, ms) {
     setTimeout(() => { el.remove(); resolve(); }, ms);
   });
 }
+/* dev:end */

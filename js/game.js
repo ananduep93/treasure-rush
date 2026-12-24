@@ -26,7 +26,9 @@ export class Game {
     this.lastResult = null;
     this.doubled = false;
     this.revived = false;
-    this.adRunning = false;
+    this.adRunning = false; // an ad is on screen
+    this.adPending = false; // an ad was asked for and hasn't finished; buttons and keys wait
+    this.hasPlayed = false; // no ad before the very first play
     this.scale = 1;
     this.acc = 0;
     this.menuBg = new Background(THEMES[0], 7);
@@ -171,7 +173,7 @@ export class Game {
         this.pause();
       } else {
         // Poki: gameplayStart fires on the player's first input, not when the level appears.
-        if (this.input.consumeAny() && !Poki.inGameplay) Poki.gameplayStart();
+        if (this.input.consumeAny() && !Poki.inGameplay && this.level.state === 'play') Poki.gameplayStart();
         this.acc += dt;
         let n = 0;
         while (this.acc >= STEP && n < 12) {
@@ -181,6 +183,8 @@ export class Game {
           if (this.state !== 'playing') break;
         }
         if (this.acc > STEP * 4) this.acc = 0;
+        // Play has stopped the moment the hero falls or the chest opens, not when the panel shows.
+        if (this.level && this.level.state !== 'play') Poki.gameplayStop();
       }
     } else {
       this.input.consumePause();
@@ -274,15 +278,17 @@ export class Game {
     };
   }
 
-  // Ads only ever run here, between levels, never in the middle of play.
-  async startLevel(index, { skipAd = false } = {}) {
+  // Ads only ever run here, between levels, never in the middle of play. The first level of a
+  // visit starts with no ad call (Poki's order: gameLoadingFinished, then gameplayStart).
+  async startLevel(index) {
     if (index >= this.save.unlocked || index >= LEVEL_COUNT) return;
     Poki.gameplayStop();
     this.ui.hide();
     this.ui.showHud(false);
     this.state = 'loading';
     this.input.setEnabled(false);
-    if (!skipAd) await this.runAd(() => Poki.commercialBreak(() => this.adStarted()));
+    if (this.hasPlayed) await this.runAd(() => Poki.commercialBreak(() => this.adStarted()));
+    this.hasPlayed = true;
     this.levelIndex = index;
     this.revived = false;
     this.doubled = false;
@@ -293,6 +299,7 @@ export class Game {
     this.resize();
     this.level = new Level(index, this.save.upgrades, this.levelEvents(), this.quality());
     this.level.shakeEnabled = this.save.settings.shake;
+    this.level.isTouch = this.input.isTouch; // signs explain the touch buttons on phones
     this.level.setScale(this.scale);
     this.applyCamPad();
     this.level.camera(1, true);
@@ -318,7 +325,9 @@ export class Game {
 
   async runAd(fn) {
     let result;
+    this.adPending = true;
     try { result = await fn(); } finally {
+      this.adPending = false;
       this.adRunning = false;
       audio.setMuted(false);
       document.body.classList.remove('ad-playing');
@@ -364,6 +373,7 @@ export class Game {
   }
 
   onEscapeInMenu() {
+    if (this.adPending) return;
     const c = this.ui.current;
     if (this.state === 'paused' && c === 'pause') this.resume();
     else if (c === 'settings' || c === 'confirm') this.onAction('back', { from: this.settingsFrom });
@@ -404,6 +414,7 @@ export class Game {
 
   // ---------------- UI actions ----------------
   async onAction(action, data = {}) {
+    if (this.adPending) return; // one ad at a time, and nothing else while it runs
     switch (action) {
       case 'play': {
         // Straight into the next unplayed level; the level map is one tap away under "Levels".

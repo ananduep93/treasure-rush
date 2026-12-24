@@ -93,7 +93,7 @@ export class Level {
         case 'heart': this.objects.push(new Pickup('heart', x, mid)); break;
         case 'relic': this.objects.push(new Pickup('relic', x, mid, { name: e.name })); break;
         case 'checkpoint': this.objects.push(new Checkpoint(x, feet)); break;
-        case 'sign': this.objects.push(new Sign(x, feet, e.text)); break;
+        case 'sign': this.objects.push(new Sign(x, feet, e.text, e.touchText)); break;
         case 'torch': { const t = new Torch(x, feet); this.objects.push(t); this.lights.push(t); break; }
         case 'chest': this.chest = new Chest(x, feet); this.objects.push(this.chest); break;
         case 'mine': this.objects.push(new Mine(x, feet)); break;

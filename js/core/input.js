@@ -6,7 +6,7 @@ const JUMP = ['Space', 'KeyW', 'ArrowUp'];
 const DOWN = ['KeyS', 'ArrowDown'];
 const SHOOT = ['KeyJ', 'KeyK', 'KeyF', 'Enter'];
 const PAUSE = ['Escape', 'KeyP'];
-const BLOCK_DEFAULT = new Set(['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Tab']);
+const BLOCK_DEFAULT = new Set(['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Tab', 'PageUp', 'PageDown', 'Home', 'End']);
 
 // Unified input: keyboard + mouse on desktop; on touch devices a movement pad plus
 // Jump and Fire buttons (Fire aims at the nearest enemy by itself).
